@@ -170,12 +170,28 @@ function App() {
   // Only the first check matters: once the answer is known, later refetches keep
   // showing it rather than blanking the header again.
   const [sessionResolved, setSessionResolved] = useState(false)
+  // Live above the blocksForAccountMerge gate so a batch picked during initial
+  // session resolution survives the temporary AppContent unmount.
+  const [showAddPhotos, setShowAddPhotos] = useState(false)
+  const [pendingUploadFiles, setPendingUploadFiles] = useState<File[] | null>(null)
+  const sessionUserRef = useRef(session?.user ?? null)
+  sessionUserRef.current = session?.user ?? null
+  const isSessionPendingRef = useRef(isSessionPending)
+  isSessionPendingRef.current = isSessionPending
+  const sessionWaitersRef = useRef<Array<() => void>>([])
   // Starts as a guest rather than null: with no BootShell, the app renders
   // immediately and a real session upgrades this in place when it resolves.
   const [user, setUser] = useState<UserInfo>(() => getGuestUser())
 
   useEffect(() => {
-    if (!isSessionPending) setSessionResolved(true)
+    if (!isSessionPending) {
+      setSessionResolved(true)
+      const waiters = sessionWaitersRef.current
+      if (waiters.length > 0) {
+        sessionWaitersRef.current = []
+        for (const resolve of waiters) resolve()
+      }
+    }
   }, [isSessionPending])
 
   const fetchLinkedProviders = useCallback(async (): Promise<string[]> => {
@@ -272,7 +288,14 @@ function App() {
    * loop, matching the previous on-load behavior.
    */
   const ensureAnonymousSession = useCallback(async (): Promise<boolean> => {
-    if (session?.user) return true
+    // Wait for the initial session check so a returning user selecting photos
+    // before getSession finishes does not trigger an anonymous sign-in.
+    if (isSessionPendingRef.current) {
+      await new Promise<void>((resolve) => {
+        sessionWaitersRef.current.push(resolve)
+      })
+    }
+    if (sessionUserRef.current) return true
     if (anonBootstrapPromise.current) return anonBootstrapPromise.current
     if (anonBootstrapStarted.current) return false
     if (anonBootstrapFailed) {
@@ -318,7 +341,35 @@ function App() {
 
     anonBootstrapPromise.current = inFlight
     return inFlight
-  }, [session, anonBootstrapFailed])
+  }, [anonBootstrapFailed])
+
+  const openAddPhotosFlow = useCallback((files?: File[]) => {
+    // No sign-up gate. Identification runs on-device, so an anonymous visitor
+    // costs nothing to serve, and gating the core feature behind an account was
+    // asking for commitment before showing any value. Signing up is now about
+    // keeping the results: an anonymous account lives in one browser and is lost
+    // when cookies are cleared, while a passkey makes it durable and portable.
+    //
+    // The flow still uploads and persists under a real user id, so the anonymous
+    // account has to exist. Open the dialog first and create it in the
+    // background: the first step is photo selection, which needs no identity,
+    // and on a cold worker the round trip is slow enough to feel like a dead
+    // click. If it fails, close again and surface the error.
+    setPendingUploadFiles(files && files.length > 0 ? files : null)
+    setShowAddPhotos(true)
+    void ensureAnonymousSession().then((ok) => {
+      if (!ok) {
+        setShowAddPhotos(false)
+        setPendingUploadFiles(null)
+        toast.error('Could not start a session. Please try again.')
+      }
+    })
+  }, [ensureAnonymousSession])
+
+  const closeAddPhotosFlow = useCallback(() => {
+    setShowAddPhotos(false)
+    setPendingUploadFiles(null)
+  }, [])
 
   const resumeAccountMerge = useCallback(async () => {
     const mergeToken = pendingAccountMergeToken()
@@ -454,13 +505,46 @@ function App() {
 
   // A guest is a placeholder identity with no server row, so data fetching waits
   // until a real session exists.
-  return <AppContent user={user} hasSession={Boolean(session?.user)} sessionResolved={sessionResolved} refetchSession={refetchSession} ensureAnonymousSession={ensureAnonymousSession} onBeforeSignOut={() => { explicitSignOutRef.current = true; discardUnboundAccountMergeToken() }} />
+  return (
+    <AppContent
+      user={user}
+      hasSession={Boolean(session?.user)}
+      sessionResolved={sessionResolved}
+      refetchSession={refetchSession}
+      ensureAnonymousSession={ensureAnonymousSession}
+      showAddPhotos={showAddPhotos}
+      pendingUploadFiles={pendingUploadFiles}
+      onOpenAddPhotos={openAddPhotosFlow}
+      onCloseAddPhotos={closeAddPhotosFlow}
+      onBeforeSignOut={() => { explicitSignOutRef.current = true; discardUnboundAccountMergeToken() }}
+    />
+  )
 }
 
-function AppContent({ user, hasSession, sessionResolved, refetchSession, ensureAnonymousSession, onBeforeSignOut }: { user: UserInfo; hasSession: boolean; sessionResolved: boolean; refetchSession: () => Promise<unknown>; ensureAnonymousSession: () => Promise<boolean>; onBeforeSignOut: () => void }) {
+function AppContent({
+  user,
+  hasSession,
+  sessionResolved,
+  refetchSession,
+  ensureAnonymousSession,
+  showAddPhotos,
+  pendingUploadFiles,
+  onOpenAddPhotos,
+  onCloseAddPhotos,
+  onBeforeSignOut,
+}: {
+  user: UserInfo
+  hasSession: boolean
+  sessionResolved: boolean
+  refetchSession: () => Promise<unknown>
+  ensureAnonymousSession: () => Promise<boolean>
+  showAddPhotos: boolean
+  pendingUploadFiles: File[] | null
+  onOpenAddPhotos: (files?: File[]) => void
+  onCloseAddPhotos: () => void
+  onBeforeSignOut: () => void
+}) {
   const { tab, subId, navigate, handleTabChange } = useHashRouter()
-  const [showAddPhotos, setShowAddPhotos] = useState(false)
-  const [pendingUploadFiles, setPendingUploadFiles] = useState<File[] | null>(null)
   const data = useWingDexData(user.id, { hasSession })
 
   // Everything an anonymous account holds is the user's own now, and it lives
@@ -492,36 +576,13 @@ function AppContent({ user, hasSession, sessionResolved, refetchSession, ensureA
     void import('@/lib/clustering')
   }, [])
 
-  const openAddPhotosFlow = useCallback((files?: File[]) => {
-    // No sign-up gate. Identification runs on-device, so an anonymous visitor
-    // costs nothing to serve, and gating the core feature behind an account was
-    // asking for commitment before showing any value. Signing up is now about
-    // keeping the results: an anonymous account lives in one browser and is lost
-    // when cookies are cleared, while a passkey makes it durable and portable.
-    //
-    // The flow still uploads and persists under a real user id, so the anonymous
-    // account has to exist. Open the dialog first and create it in the
-    // background: the first step is photo selection, which needs no identity,
-    // and on a cold worker the round trip is slow enough to feel like a dead
-    // click. If it fails, close again and surface the error.
-    setPendingUploadFiles(files && files.length > 0 ? files : null)
-    setShowAddPhotos(true)
-    void ensureAnonymousSession().then((ok) => {
-      if (!ok) {
-        setShowAddPhotos(false)
-        setPendingUploadFiles(null)
-        toast.error('Could not start a session. Please try again.')
-      }
-    })
-  }, [ensureAnonymousSession])
-
   const handleAddPhotos = useCallback(() => {
-    openAddPhotosFlow()
-  }, [openAddPhotosFlow])
+    onOpenAddPhotos()
+  }, [onOpenAddPhotos])
 
   const handleAddPhotosWithFiles = useCallback((files: File[]) => {
-    openAddPhotosFlow(files)
-  }, [openAddPhotosFlow])
+    onOpenAddPhotos(files)
+  }, [onOpenAddPhotos])
 
   // Prompt to sign up exactly once, at the first save rather than the first
   // identification: saving is the moment there is something to lose. If they
@@ -541,8 +602,7 @@ function AppContent({ user, hasSession, sessionResolved, refetchSession, ensureA
   }, [hasSession, user.id, user.isAnonymous])
 
   const handleCloseAddPhotos = useCallback(() => {
-    setShowAddPhotos(false)
-    setPendingUploadFiles(null)
+    onCloseAddPhotos()
     const promptedUserId = promptSignupOnCloseRef.current
     if (!promptedUserId) return
     promptSignupOnCloseRef.current = null
@@ -552,7 +612,7 @@ function AppContent({ user, hasSession, sessionResolved, refetchSession, ensureA
       return
     }
     openSignIn()
-  }, [openSignIn])
+  }, [onCloseAddPhotos, openSignIn])
 
   const handleSelectOuting = useCallback((id: string) => {
     navigate('outings', id)
