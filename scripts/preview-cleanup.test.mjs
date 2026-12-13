@@ -169,7 +169,7 @@ test('CI and each cleanup matrix job share a non-dropping per-PR publication que
   assert.ok(cleanup.includes('PR_NUMBER: ${{ matrix.pr_number }}'))
   assert.match(cleanup, /cancel-in-progress: false\n\s+queue: max/)
   assert.equal(cleanup.includes('preview-backlog'), false)
-  assert.match(cleanup, /pull_request_target:\n\s+types: \[closed\]/)
+  assert.match(cleanup, /pull_request:\n\s+types: \[closed\]/)
   assert.ok(cleanup.includes('ref: ${{ github.event.repository.default_branch }}'))
   assert.match(cleanup, /dry_run:[\s\S]*?default: true/)
 })
