@@ -2,7 +2,7 @@ import { build } from 'vite'
 import react from '@vitejs/plugin-react'
 import { readFile, writeFile, rm } from 'node:fs/promises'
 
-const outDir = 'node_modules/.tmp/wingdex-landing'
+const outDir = 'node_modules/.tmp/wingdex-legal'
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 try {
   await build({
@@ -11,21 +11,16 @@ try {
     resolve: { tsconfigPaths: true },
     plugins: [react()],
     build: {
-      ssr: 'src/landing-render.tsx',
+      ssr: 'src/legal-render.tsx',
       outDir,
       emptyOutDir: true,
       rollupOptions: { output: { entryFileNames: 'render.mjs' } },
     },
   })
-  const { render, renderLegalPage } = await import(`../${outDir}/render.mjs`)
-  const path = 'dist/client/index.html'
-  const html = await readFile(path, 'utf8')
-  const marker = '<!--landing-->'
-  if (!html.includes(marker)) throw new Error('Landing prerender marker is missing')
-  const prerenderedHtml = html.replace(/\s*<!--landing-->\s*/, render()).replace('id="app"', 'id="app" data-prerendered="true"')
-  await writeFile(path, prerenderedHtml)
+  const { renderLegalPage } = await import(`../${outDir}/render.mjs`)
+  const html = await readFile('dist/client/index.html', 'utf8')
 
-  const stylesheet = prerenderedHtml.match(/<link rel="stylesheet"[^>]+href="([^"]+)"/)?.[1]
+  const stylesheet = html.match(/<link rel="stylesheet"[^>]+href="([^"]+)"/)?.[1]
   if (!stylesheet) throw new Error('Built stylesheet link is missing')
   const themeBootstrap = `(() => {
   try {

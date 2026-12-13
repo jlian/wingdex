@@ -3,6 +3,17 @@ import path from 'node:path'
 import { readFileSync } from 'node:fs'
 import { loadApp } from './helpers'
 
+test('root HTML carries search and social metadata', async ({ request }) => {
+  const html = await (await request.get('/')).text()
+  expect(html).toContain('<link rel="canonical" href="https://wingdex.app/" />')
+  expect(html).toContain('content="https://wingdex.app/social.png"')
+  const schema = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1])
+  expect(schema).toMatchObject({ '@type': 'SoftwareApplication', url: 'https://wingdex.app/' })
+  expect((await request.get('/social.png')).status()).toBe(200)
+  expect(await (await request.get('/sitemap.xml')).text()).toContain('<loc>https://wingdex.app/</loc>')
+  expect(await (await request.get('/robots.txt')).text()).toContain('Sitemap: https://wingdex.app/sitemap.xml')
+})
+
 test('a mobile visitor can browse, open uploads and legal pages, but not Settings', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   const errors: string[] = []

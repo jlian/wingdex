@@ -325,7 +325,6 @@ async function apiJson<T>(input: RequestInfo | URL, init?: RequestInit): Promise
 
 export function useWingDexData(userId: string, { hasSession = true }: { hasSession?: boolean } = {}) {
   const [isLoading, setIsLoading] = useState(true)
-  const [loadError, setLoadError] = useState(false)
   const [storageMode, setStorageMode] = useState<StorageMode>('api')
   const [payload, setPayload] = useState<WingDexPayload>({
     outings: [],
@@ -363,14 +362,12 @@ export function useWingDexData(userId: string, { hasSession = true }: { hasSessi
     // Clearing rather than returning: signing out must not leave the previous
     // account's sightings on screen until the next reload.
     if (!hasSession) {
-      setLoadError(false)
       setPayload({ outings: [], photos: [], observations: [], dex: [] })
       return
     }
     try {
       const next = await apiJson<WingDexPayload>('/api/data/all')
       if (refreshGeneration.current !== generation) return
-      setLoadError(false)
       setStorageMode('api')
       setPayload({
         outings: next.outings || [],
@@ -388,7 +385,6 @@ export function useWingDexData(userId: string, { hasSession = true }: { hasSessi
         writeLocalData(userId, next)
       } else {
         logClientFailure('data/all/read', err)
-        setLoadError(true)
       }
     }
   }, [userId, hasSession])
@@ -868,7 +864,6 @@ export function useWingDexData(userId: string, { hasSession = true }: { hasSessi
 
   const store = useMemo(() => ({
     isLoading,
-    loadError,
     photos: payload.photos,
     outings: payload.outings,
     observations: payload.observations,
@@ -888,7 +883,7 @@ export function useWingDexData(userId: string, { hasSession = true }: { hasSessi
     clearAllData,
     refresh,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mutation fns close over refs, not state; intentionally omitted
-  }), [isLoading, loadError, payload, refresh])
+  }), [isLoading, payload, refresh])
 
   return store
 }

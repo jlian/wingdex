@@ -25,7 +25,6 @@ import type { OutingSortField, SortDir as OutingSortDir } from '@/components/pag
 import type { SortField as WingDexSortField, SortDir as WingDexSortDir } from '@/components/pages/WingDexPage'
 
 import HomePage from '@/components/pages/HomePage'
-import LandingPage from '@/components/pages/LandingPage'
 
 const OutingsPage = lazy(() => import('@/components/pages/OutingsPage'))
 const WingDexPage = lazy(() => import('@/components/pages/WingDexPage'))
@@ -154,7 +153,7 @@ function useHashRouter() {
 
 // ─── App ──────────────────────────────────────────────────
 
-function App({ initialUpload = false }: { initialUpload?: boolean }) {
+function App() {
   const sessionState = authClient.useSession()
   const session = sessionState.data
   const isSessionPending = sessionState.isPending
@@ -455,10 +454,10 @@ function App({ initialUpload = false }: { initialUpload?: boolean }) {
 
   // A guest is a placeholder identity with no server row, so data fetching waits
   // until a real session exists.
-  return <AppContent initialUpload={initialUpload} user={user} hasSession={Boolean(session?.user)} sessionResolved={sessionResolved} refetchSession={refetchSession} ensureAnonymousSession={ensureAnonymousSession} onBeforeSignOut={() => { explicitSignOutRef.current = true; discardUnboundAccountMergeToken() }} />
+  return <AppContent user={user} hasSession={Boolean(session?.user)} sessionResolved={sessionResolved} refetchSession={refetchSession} ensureAnonymousSession={ensureAnonymousSession} onBeforeSignOut={() => { explicitSignOutRef.current = true; discardUnboundAccountMergeToken() }} />
 }
 
-function AppContent({ initialUpload, user, hasSession, sessionResolved, refetchSession, ensureAnonymousSession, onBeforeSignOut }: { initialUpload: boolean; user: UserInfo; hasSession: boolean; sessionResolved: boolean; refetchSession: () => Promise<unknown>; ensureAnonymousSession: () => Promise<boolean>; onBeforeSignOut: () => void }) {
+function AppContent({ user, hasSession, sessionResolved, refetchSession, ensureAnonymousSession, onBeforeSignOut }: { user: UserInfo; hasSession: boolean; sessionResolved: boolean; refetchSession: () => Promise<unknown>; ensureAnonymousSession: () => Promise<boolean>; onBeforeSignOut: () => void }) {
   const { tab, subId, navigate, handleTabChange } = useHashRouter()
   const [showAddPhotos, setShowAddPhotos] = useState(false)
   const data = useWingDexData(user.id, { hasSession })
@@ -512,14 +511,6 @@ function AppContent({ initialUpload, user, hasSession, sessionResolved, refetchS
       }
     })
   }, [ensureAnonymousSession])
-
-  const initialUploadStarted = useRef(false)
-  useEffect(() => {
-    if (!initialUpload || initialUploadStarted.current) return
-    initialUploadStarted.current = true
-    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + '#home')
-    handleAddPhotos()
-  }, [initialUpload, handleAddPhotos])
 
   // Prompt to sign up exactly once, at the first save rather than the first
   // identification: saving is the moment there is something to lose. If they
@@ -637,14 +628,6 @@ function AppContent({ initialUpload, user, hasSession, sessionResolved, refetchS
   ]
   const avatarColorClass = getEmojiAvatarColor(user.image)
   const isEmojiAvatar = avatarColorClass.length > 0
-  const [explicitApp] = useState(() => window.location.hash === '#home' || window.location.hash === '#upload')
-  const landingHome = tab === 'home' && !explicitApp && data.dex.length === 0
-    && data.outings.length === 0
-    && (showAddPhotos || (sessionResolved && !data.isLoading && !data.loadError))
-
-  useEffect(() => {
-    delete document.documentElement.dataset.booting
-  }, [])
 
   return (
     <div className="min-h-dvh bg-background flex flex-col">
@@ -720,17 +703,17 @@ function AppContent({ initialUpload, user, hasSession, sessionResolved, refetchS
         </AppHeader>
 
         {/* ── Main content ────────────────────────────────── */}
-        <main className={`w-full max-w-3xl mx-auto pb-8 flex-1${landingHome ? ' xl:max-w-7xl' : ''}`}>
+        <main className="w-full max-w-3xl mx-auto pb-8 flex-1">
           {tab === 'home' && (
             <TabsContent value="home" className="mt-0">
-              {landingHome ? <LandingPage embedded onUpload={handleAddPhotos} onUploadIntent={prefetchAddPhotosFlow} /> : <HomePage
+              <HomePage
                 data={data}
                 onAddPhotos={handleAddPhotos}
                 onAddPhotosIntent={prefetchAddPhotosFlow}
                 onSelectOuting={handleSelectOuting}
                 onSelectSpecies={handleSelectSpecies}
                 onNavigate={handleNavigate}
-              />}
+              />
             </TabsContent>
           )}
 
