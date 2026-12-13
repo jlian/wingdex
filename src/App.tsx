@@ -20,6 +20,7 @@ import { authClient } from '@/lib/auth-client'
 import { fetchWithLocalAuthRetry } from '@/lib/local-auth-fetch'
 import { logClientFailure } from '@/lib/client-log'
 import { getEmojiAvatarColor, emojiForBirdName, emojiAvatarDataUrl } from '@/lib/fun-names'
+import { PHOTO_FILE_ACCEPT } from '@/lib/utils'
 import { useAuthGate } from '@/hooks/use-auth-gate'
 import type { OutingSortField, SortDir as OutingSortDir } from '@/components/pages/OutingsPage'
 import type { SortField as WingDexSortField, SortDir as WingDexSortDir } from '@/components/pages/WingDexPage'
@@ -174,6 +175,7 @@ function App() {
   // session resolution survives the temporary AppContent unmount.
   const [showAddPhotos, setShowAddPhotos] = useState(false)
   const [pendingUploadFiles, setPendingUploadFiles] = useState<File[] | null>(null)
+  const homeFileInputRef = useRef<HTMLInputElement>(null)
   const sessionUserRef = useRef(session?.user ?? null)
   sessionUserRef.current = session?.user ?? null
   const isSessionPendingRef = useRef(isSessionPending)
@@ -371,6 +373,14 @@ function App() {
     setPendingUploadFiles(null)
   }, [])
 
+  const triggerHomeFilePicker = useCallback(() => {
+    if (homeFileInputRef.current) {
+      homeFileInputRef.current.click()
+    } else {
+      openAddPhotosFlow()
+    }
+  }, [openAddPhotosFlow])
+
   const resumeAccountMerge = useCallback(async () => {
     const mergeToken = pendingAccountMergeToken()
     if (accountMergePromiseRef.current) return accountMergePromiseRef.current
@@ -467,57 +477,75 @@ function App() {
     setAccountMergeState('idle')
     await authClient.signOut()
   }
-  if (blocksForAccountMerge) {
-    return (
-      <main className="min-h-screen bg-background text-foreground grid place-items-center px-6">
-        <div className="w-full max-w-sm space-y-5 text-center">
-          <BirdLogo className="mx-auto h-14 w-14" />
-          <div className="space-y-2">
-            <h1 className="font-serif text-3xl font-semibold">Keeping your WingDex...</h1>
+
+  // Keep the Home file input mounted above the loading and merge gates so a
+  // native picker opened before session resolution still delivers onChange.
+  return (
+    <>
+      {!showAddPhotos && (
+        <input
+          ref={homeFileInputRef}
+          type="file"
+          accept={PHOTO_FILE_ACCEPT}
+          multiple
+          className="hidden"
+          onChange={(event) => {
+            const files = Array.from(event.target.files || [])
+            event.target.value = ''
+            if (files.length > 0) openAddPhotosFlow(files)
+          }}
+        />
+      )}
+      {blocksForAccountMerge ? (
+        <main className="min-h-screen bg-background text-foreground grid place-items-center px-6">
+          <div className="w-full max-w-sm space-y-5 text-center">
+            <BirdLogo className="mx-auto h-14 w-14" />
+            <div className="space-y-2">
+              <h1 className="font-serif text-3xl font-semibold">Keeping your WingDex...</h1>
+              {accountMergeState === 'failed' && (
+                <p className="text-sm text-muted-foreground">
+                  Your original sightings are safe. Retry to finish adding them to this account.
+                </p>
+              )}
+            </div>
             {accountMergeState === 'failed' && (
-              <p className="text-sm text-muted-foreground">
-                Your original sightings are safe. Retry to finish adding them to this account.
-              </p>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  className="h-11 w-full bg-primary px-4 font-medium text-primary-foreground"
+                  onClick={() => void resumeAccountMerge()}
+                >
+                  Retry
+                </button>
+                <button
+                  type="button"
+                  className="h-11 w-full border border-border px-4 font-medium"
+                  onClick={() => void abandonAccountMerge()}
+                >
+                  Sign out
+                </button>
+              </div>
             )}
           </div>
-          {accountMergeState === 'failed' && (
-            <div className="space-y-2">
-              <button
-                type="button"
-                className="h-11 w-full bg-primary px-4 font-medium text-primary-foreground"
-                onClick={() => void resumeAccountMerge()}
-              >
-                Retry
-              </button>
-              <button
-                type="button"
-                className="h-11 w-full border border-border px-4 font-medium"
-                onClick={() => void abandonAccountMerge()}
-              >
-                Sign out
-              </button>
-            </div>
-          )}
-        </div>
-      </main>
-    )
-  }
-
-  // A guest is a placeholder identity with no server row, so data fetching waits
-  // until a real session exists.
-  return (
-    <AppContent
-      user={user}
-      hasSession={Boolean(session?.user)}
-      sessionResolved={sessionResolved}
-      refetchSession={refetchSession}
-      ensureAnonymousSession={ensureAnonymousSession}
-      showAddPhotos={showAddPhotos}
-      pendingUploadFiles={pendingUploadFiles}
-      onOpenAddPhotos={openAddPhotosFlow}
-      onCloseAddPhotos={closeAddPhotosFlow}
-      onBeforeSignOut={() => { explicitSignOutRef.current = true; discardUnboundAccountMergeToken() }}
-    />
+        </main>
+      ) : (
+        // A guest is a placeholder identity with no server row, so data fetching waits
+        // until a real session exists.
+        <AppContent
+          user={user}
+          hasSession={Boolean(session?.user)}
+          sessionResolved={sessionResolved}
+          refetchSession={refetchSession}
+          ensureAnonymousSession={ensureAnonymousSession}
+          showAddPhotos={showAddPhotos}
+          pendingUploadFiles={pendingUploadFiles}
+          onOpenAddPhotos={openAddPhotosFlow}
+          onCloseAddPhotos={closeAddPhotosFlow}
+          onPickHomePhotos={triggerHomeFilePicker}
+          onBeforeSignOut={() => { explicitSignOutRef.current = true; discardUnboundAccountMergeToken() }}
+        />
+      )}
+    </>
   )
 }
 
@@ -531,6 +559,7 @@ function AppContent({
   pendingUploadFiles,
   onOpenAddPhotos,
   onCloseAddPhotos,
+  onPickHomePhotos,
   onBeforeSignOut,
 }: {
   user: UserInfo
@@ -542,6 +571,7 @@ function AppContent({
   pendingUploadFiles: File[] | null
   onOpenAddPhotos: (files?: File[]) => void
   onCloseAddPhotos: () => void
+  onPickHomePhotos: () => void
   onBeforeSignOut: () => void
 }) {
   const { tab, subId, navigate, handleTabChange } = useHashRouter()
@@ -784,7 +814,7 @@ function AppContent({
                 data={data}
                 onAddPhotos={handleAddPhotos}
                 onAddPhotosWithFiles={handleAddPhotosWithFiles}
-                isUploadOpen={showAddPhotos}
+                onPickPhotos={onPickHomePhotos}
                 onAddPhotosIntent={prefetchAddPhotosFlow}
                 onSelectOuting={handleSelectOuting}
                 onSelectSpecies={handleSelectSpecies}

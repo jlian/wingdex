@@ -224,4 +224,47 @@ describe('App auth guard (hosted runtime)', () => {
     })
     expect(mockSignInAnonymous).not.toHaveBeenCalled()
   })
+
+  it('keeps the Home file input mounted across session resolution and the merge gate', async () => {
+    mockAddPhotosFlow.mockClear()
+    mockSignInAnonymous.mockClear()
+    const refetch = vi.fn().mockResolvedValue(undefined)
+    mockUseSession.mockReturnValue({ data: null, isPending: true, refetch })
+
+    const { default: App } = await import('@/App')
+    const { rerender } = render(<App />)
+
+    const inputBefore = document.querySelector<HTMLInputElement>('input[type="file"]')
+    expect(inputBefore).not.toBeNull()
+
+    // Simulate the returning user's session resolving while the native picker is open.
+    mockUseSession.mockReturnValue({
+      data: {
+        user: {
+          id: 'user-123',
+          name: 'octocat',
+          image: '',
+          email: 'octocat@example.com',
+          isAnonymous: false,
+        },
+      },
+      isPending: false,
+      refetch,
+    })
+    rerender(<App />)
+
+    // Wait for the merge gate to finish and AppContent to remount.
+    await screen.findByText('HomePage')
+    expect(document.querySelector('input[type="file"]')).toBe(inputBefore)
+
+    // Files selected afterward still deliver onChange through the same input.
+    fireEvent.change(inputBefore!, {
+      target: { files: [new File(['img'], 'heron.jpg', { type: 'image/jpeg' })] },
+    })
+
+    await waitFor(() => {
+      expect(screen.getByTestId('add-photos-flow')).toHaveTextContent('user-123:heron.jpg')
+    })
+    expect(mockSignInAnonymous).not.toHaveBeenCalled()
+  })
 })

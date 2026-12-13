@@ -6,7 +6,7 @@ import { BirdLogo } from '@/components/ui/bird-logo'
 import { UploadIdentifyButton } from '@/components/ui/upload-identify-button'
 import { WikiBirdThumbnail } from '@/components/ui/wiki-bird-thumbnail'
 import { ListRow } from '@/components/ui/list-row'
-import { cn, getDisplayName, PHOTO_FILE_ACCEPT } from '@/lib/utils'
+import { cn, getDisplayName } from '@/lib/utils'
 import { formatStoredDate } from '@/lib/timezone'
 import type { WingDexDataStore } from '@/hooks/use-wingdex-data'
 
@@ -14,7 +14,7 @@ interface HomePageProps {
   data: WingDexDataStore
   onAddPhotos: () => void
   onAddPhotosWithFiles?: (files: File[]) => void
-  isUploadOpen?: boolean
+  onPickPhotos?: () => void
   onAddPhotosIntent?: () => void
   onSelectOuting: (id: string) => void
   onSelectSpecies: (name: string) => void
@@ -25,7 +25,7 @@ export default function HomePage({
   data,
   onAddPhotos,
   onAddPhotosWithFiles,
-  isUploadOpen = false,
+  onPickPhotos,
   onAddPhotosIntent,
   onSelectOuting,
   onSelectSpecies,
@@ -35,7 +35,6 @@ export default function HomePage({
   const [highlightOutingId, setHighlightOutingId] = useState<string | null>(null)
   const [isDragOver, setIsDragOver] = useState(false)
   const dragCounterRef = useRef(0)
-  const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     let timeoutId: number | null = null
@@ -101,8 +100,8 @@ export default function HomePage({
 
     const openPicker = () => {
       onAddPhotosIntent?.()
-      if (onAddPhotosWithFiles && fileInputRef.current) {
-        fileInputRef.current.click()
+      if (onPickPhotos) {
+        onPickPhotos()
       } else {
         onAddPhotos()
       }
@@ -168,21 +167,6 @@ export default function HomePage({
             <p className="text-xs text-muted-foreground">
               {isDragOver ? 'Drop photos to begin' : 'or drop photos here'}
             </p>
-            {!isUploadOpen && (
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept={PHOTO_FILE_ACCEPT}
-                multiple
-                className="hidden"
-                onClick={e => e.stopPropagation()}
-                onChange={e => {
-                  const files = Array.from(e.target.files || [])
-                  e.target.value = ''
-                  submitFiles(files)
-                }}
-              />
-            )}
           </div>
 
           <p className="text-xs text-muted-foreground">
