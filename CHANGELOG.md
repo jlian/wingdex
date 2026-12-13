@@ -1,3 +1,10 @@
+# [1.34.0](https://github.com/jlian/wingdex/compare/v1.33.5...v1.34.0) (2026-12-13)
+
+
+### Features
+
+* **Web:** remove landing page and refresh web UI ([#473](https://github.com/jlian/wingdex/issues/473)) ([de92938](https://github.com/jlian/wingdex/commit/de929389c4a2ba99f6d12ed9f50fb91231fd3dec))
+
 ## [1.33.5](https://github.com/jlian/wingdex/compare/v1.33.4...v1.33.5) (2026-11-03)
 
 
