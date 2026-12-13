@@ -13,7 +13,7 @@
     <link rel="apple-touch-icon-precomposed" sizes="180x180" href="/apple-touch-icon-v2.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="description" content="Identify batches of bird photos, organize outings, and build a connected life list with WingDex. Free on web and iPhone. No account needed to get started." />
-    <meta name="theme-color" content="#e5ddd0" />
+    <meta name="theme-color" content="#f4efe6" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-itunes-app" content="app-id=6760330119" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -48,7 +48,7 @@
 
                     // Sync theme-color meta with resolved theme (#17)
                     const meta = document.querySelector('meta[name="theme-color"]')
-                    if (meta) meta.setAttribute('content', theme === 'dark' ? '#262e29' : '#e5ddd0')
+                    if (meta) meta.setAttribute('content', theme === 'dark' ? '#1b211d' : '#f4efe6')
                 } catch {
                     // no-op: fall back to default rendering
                 }
@@ -59,9 +59,9 @@
 
 <body>
     <div id="app">
-        <div style="min-height:100dvh;background:var(--color-background,#e5ddd0)">
+        <div style="min-height:100dvh;background:var(--color-background,#f4efe6)">
         </div>
-        <style>@media(prefers-color-scheme:dark){#app>div{background:var(--color-background,#262e29)}}</style>
+        <style>@media(prefers-color-scheme:dark){#app>div{background:var(--color-background,#1b211d)}}</style>
     </div>
     <script type="module" src="/src/main.tsx"></script>
 </body>

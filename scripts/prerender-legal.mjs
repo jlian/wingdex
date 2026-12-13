@@ -33,7 +33,7 @@ try {
     document.documentElement.classList.add(theme)
     document.documentElement.style.colorScheme = theme
     const meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#262e29' : '#e5ddd0')
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#1b211d' : '#f4efe6')
   } catch {
     // Keep the default light theme when storage or media queries are unavailable.
   }
@@ -51,7 +51,7 @@ try {
     <title>${title} - WingDex</title>
     <link rel="canonical" href="https://wingdex.app/${filename}" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="theme-color" content="#e5ddd0" />
+    <meta name="theme-color" content="#f4efe6" />
     <script>${themeBootstrap}</script>
     <link rel="stylesheet" crossorigin href="${stylesheet}" />
   </head>

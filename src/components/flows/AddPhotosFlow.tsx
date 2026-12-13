@@ -11,7 +11,7 @@ import { Progress } from '@/components/ui/progress'
 import { Card } from '@/components/ui/card'
 import { Confetti } from '@/components/ui/confetti'
 import {
-  CloudArrowUp, CheckCircle, Question,
+  Camera, CheckCircle, Question,
   Crop, ArrowRight, ArrowLeft, SkipForward, CaretRight, Info
 } from '@phosphor-icons/react'
 import { toast } from 'sonner'
@@ -22,7 +22,7 @@ import { ModelDownloadGate } from '@/components/ModelDownloadGate'
 import type { BirdIdResult } from '@/lib/bird-id-local-adapter'
 import { shouldPromptForCrop, formatConfidence } from '@/lib/bird-id-local-adapter'
 import OutingReview from '@/components/flows/OutingReview'
-import { getDisplayName, getScientificName, cn } from '@/lib/utils'
+import { getDisplayName, getScientificName, cn, PHOTO_FILE_ACCEPT } from '@/lib/utils'
 import { toLocalISOWithOffset } from '@/lib/timezone'
 import ImageCropDialog from '@/components/ui/image-crop-dialog'
 import type { WingDexDataStore } from '@/hooks/use-wingdex-data'
@@ -46,6 +46,7 @@ import { useRarityResolver } from '@/lib/rarity-client'
 
 interface AddPhotosFlowProps {
   data: WingDexDataStore
+  initialFiles?: File[]
   onClose: () => void
   /** Fired once the flow has persisted at least one outing. */
   onOutingSaved?: () => void
@@ -63,7 +64,7 @@ function wait(ms: number): Promise<void> {
   return new Promise(resolve => window.setTimeout(resolve, ms))
 }
 
-export default function AddPhotosFlow({ data, onClose, onOutingSaved, ensureSessionReady, userId }: AddPhotosFlowProps) {
+export default function AddPhotosFlow({ data, initialFiles, onClose, onOutingSaved, ensureSessionReady, userId }: AddPhotosFlowProps) {
   // Object URLs stay alive until revoked, so track and release them. Without
   // this, every uploaded photo would pin its full blob for the page's lifetime.
   const objectUrls = useRef<string[]>([])
@@ -72,7 +73,8 @@ export default function AddPhotosFlow({ data, onClose, onOutingSaved, ensureSess
     objectUrls.current = []
   }, [])
 
-  const [step, setStep] = useState<FlowStep>('upload')
+  const [step, setStep] = useState<FlowStep>(() => (initialFiles && initialFiles.length > 0 ? 'extracting' : 'upload'))
+  const initialFilesStartedRef = useRef(false)
   // Survives the model-download screen and every photo in this cluster.
   const outingInferenceContext = useRef<{
     coordinates?: { lat: number; lon: number }
@@ -493,6 +495,15 @@ export default function AddPhotosFlow({ data, onClose, onOutingSaved, ensureSess
     await handleSelectedFiles(files)
   }
 
+  const handleSelectedFilesRef = useRef(handleSelectedFiles)
+  handleSelectedFilesRef.current = handleSelectedFiles
+
+  useEffect(() => {
+    if (!initialFiles || initialFiles.length === 0 || initialFilesStartedRef.current) return
+    initialFilesStartedRef.current = true
+    void handleSelectedFilesRef.current(initialFiles)
+  }, [initialFiles])
+
   const handleFileDrop = async (e: React.DragEvent<HTMLButtonElement>) => {
     e.preventDefault()
     dragCounterRef.current = 0
@@ -690,7 +701,7 @@ export default function AddPhotosFlow({ data, onClose, onOutingSaved, ensureSess
 
           {/* Upload */}
           {step === 'upload' && (
-            <div className="space-y-5 py-2">
+            <div className="space-y-4 py-2">
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
@@ -699,41 +710,34 @@ export default function AddPhotosFlow({ data, onClose, onOutingSaved, ensureSess
                 onDragLeave={handleDragLeave}
                 onDrop={handleFileDrop}
                 className={cn(
-                  'w-full rounded-xl border-2 border-dashed py-10 flex flex-col items-center gap-3 cursor-pointer transition-all',
+                  'w-full rounded-lg border border-dashed py-10 px-4 flex flex-col items-center gap-3 cursor-pointer transition-colors',
                   isDragOver
-                    ? 'border-primary bg-primary/10 scale-[1.02]'
-                    : 'border-border hover:border-primary/50 hover:bg-muted/40',
+                    ? 'border-primary bg-primary/[0.05]'
+                    : 'border-input bg-card/70 hover:border-primary/60 hover:bg-card',
                 )}
               >
-                <CloudArrowUp size={48} className={cn('text-primary', isDragOver && 'animate-bounce')} weight="duotone" />
-                <div className="space-y-1 text-center">
+                <Camera size={32} className="text-primary" weight="duotone" />
+                <div className="space-y-1 text-center max-w-sm">
                   <p className="text-sm font-medium text-foreground">
                     {isDragOver ? 'Drop photos here' : 'Select Photos'}
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    Bird photos only. Used for ID and not retained; we store a file hash for duplicate detection.
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Photos stay on your device for identification. Only species sightings and a file hash are saved.
                   </p>
                 </div>
               </button>
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*,.arw,.cr2,.dng,.nef,.nrw,.pef,.srw,.raw"
+                accept={PHOTO_FILE_ACCEPT}
                 multiple
                 className="hidden"
                 onChange={handleFileSelect}
               />
 
-              <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                <div className="flex items-start gap-2 rounded-lg bg-muted/20 p-2.5">
-                  <span className="text-primary mt-0.5">✦</span>
-                  <span>Close-ups and side profiles ID best</span>
-                </div>
-                <div className="flex items-start gap-2 rounded-lg bg-muted/20 p-2.5">
-                  <span className="text-primary mt-0.5">✦</span>
-                  <span>One bird per photo for accuracy</span>
-                </div>
-              </div>
+              <p className="text-xs text-muted-foreground text-center">
+                Close-ups with one bird per frame give the cleanest IDs.
+              </p>
             </div>
           )}
 
@@ -847,17 +851,17 @@ export default function AddPhotosFlow({ data, onClose, onOutingSaved, ensureSess
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <div className="rounded-lg border border-border bg-muted/20 px-3 py-3 text-center">
-                  <p className="text-2xl font-semibold text-foreground">{uploadSummary.totalSpecies}</p>
+              <div className="grid grid-cols-3 divide-x divide-border rounded-lg border border-border bg-card">
+                <div className="px-3 py-3 text-center">
+                  <p className="font-serif text-2xl font-semibold text-foreground tabular-nums">{uploadSummary.totalSpecies}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">Species confirmed</p>
                 </div>
-                <div className="rounded-lg border border-border bg-muted/20 px-3 py-3 text-center">
-                  <p className="text-2xl font-semibold text-foreground">{uploadSummary.totalCount}</p>
+                <div className="px-3 py-3 text-center">
+                  <p className="font-serif text-2xl font-semibold text-foreground tabular-nums">{uploadSummary.totalCount}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">Total sightings</p>
                 </div>
-                <div className={cn('rounded-lg border px-3 py-3 text-center', uploadSummary.newSpecies > 0 ? 'border-primary/30 bg-primary/5' : 'border-border bg-muted/20')}>
-                  <p className={cn('text-2xl font-semibold', uploadSummary.newSpecies > 0 ? 'text-primary' : 'text-foreground')}>
+                <div className="px-3 py-3 text-center">
+                  <p className={cn('font-serif text-2xl font-semibold tabular-nums', uploadSummary.newSpecies > 0 ? 'text-primary' : 'text-foreground')}>
                     {uploadSummary.newSpecies}
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">New to WingDex</p>
@@ -1105,7 +1109,7 @@ function PerPhotoConfirm({
       {/* Photo, zoomed to bird if AI crop box available */}
       <div className="flex justify-center gap-3 items-start">
         <div className="flex flex-col items-center gap-1" style={{ flex: '1 1 0', minWidth: 0, maxWidth: '50%' }}>
-          <div className="w-full max-w-48 aspect-square rounded-lg border-2 border-border overflow-hidden bg-muted/20">
+          <div className="w-full max-w-48 aspect-square rounded-md border border-border overflow-hidden bg-muted/30">
             {aiCropBox && !photo.croppedDataUrl ? (
               <AiZoomedPreview
                 imageUrl={photo.dataUrl || photo.thumbnail}
@@ -1131,7 +1135,7 @@ function PerPhotoConfirm({
             galleryImages={sortedGallery}
             allowLookup={false}
             alt={`${displayName} reference`}
-            className="w-full max-w-48 border-2 border-muted"
+            className="w-full max-w-48 rounded-md border border-border"
             loading={galleryLoading}
             onImageChange={setRefImage}
           />

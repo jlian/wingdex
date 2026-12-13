@@ -85,18 +85,14 @@ test.describe('CSV import + photo upload integration', () => {
 
     await loadApp(page, { promote: false })
 
-    // Open upload wizard
-    await page.getByRole('button', { name: 'Identify Birds' }).click()
-    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5_000 })
-
-    // Upload a Chukar image (has EXIF GPS for Haleakala)
-    const fileInput = page.getByRole('dialog').locator('input[type="file"]')
-    await fileInput.setInputFiles(
+    // Upload a Chukar image directly from the Home dropzone (has EXIF GPS for Haleakala)
+    await page.locator('input[type="file"]').setInputFiles(
       path.resolve('src/assets/images/Chukar_partridge_near_Haleakala_summit_Maui.jpg')
     )
 
     // Should reach Review Outing step
     const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible({ timeout: 5_000 })
     await expect(dialog.getByText('Review Outing')).toBeVisible({ timeout: 10_000 })
 
     // Click continue to species identification
@@ -183,9 +179,8 @@ test.describe('CSV import + photo upload integration', () => {
     await mockGeocoding(page, 'Current location park')
     await loadApp(page, { promote: false })
     const image = await sharp('src/assets/images/Chukar_partridge_near_Haleakala_summit_Maui.jpg').jpeg().toBuffer()
-    await page.getByRole('button', { name: 'Identify Birds' }).click()
+    await page.locator('input[type="file"]').setInputFiles({ name: 'no-gps.jpg', mimeType: 'image/jpeg', buffer: image })
     const dialog = page.getByRole('dialog')
-    await dialog.locator('input[type="file"]').setInputFiles({ name: 'no-gps.jpg', mimeType: 'image/jpeg', buffer: image })
     await expect(dialog.getByText('No GPS data in photo')).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Tap to set location' })).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Use current location', exact: true })).not.toBeVisible()
@@ -221,9 +216,8 @@ test.describe('CSV import + photo upload integration', () => {
     await context.grantPermissions(['notifications'])
     await loadApp(page, { promote: false })
     const image = await sharp('src/assets/images/Chukar_partridge_near_Haleakala_summit_Maui.jpg').jpeg().toBuffer()
-    await page.getByRole('button', { name: 'Identify Birds' }).click()
+    await page.locator('input[type="file"]').setInputFiles({ name: 'no-gps.jpg', mimeType: 'image/jpeg', buffer: image })
     const dialog = page.getByRole('dialog')
-    await dialog.locator('input[type="file"]').setInputFiles({ name: 'no-gps.jpg', mimeType: 'image/jpeg', buffer: image })
     await dialog.getByRole('button', { name: 'Tap to set location' }).click()
     await dialog.getByRole('button', { name: 'Use current location', exact: true }).click()
     await expect(dialog.getByRole('alert')).toContainText('Location access was denied')
@@ -319,22 +313,18 @@ test.describe('CSV import + photo upload integration', () => {
 
     await loadApp(page, { promote: false })
 
-    // Open upload wizard
-    await page.getByRole('button', { name: 'Identify Birds' }).click()
-    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5_000 })
-
-    // Upload two photos from very different locations:
+    // Upload two photos from very different locations directly from Home:
     // Chukar from Haleakala, Hawaii (lat 20.7, lon -156.1)
     // Steller's Jay from Seattle, WA (lat 47.6, lon -122.4)
     // These should cluster into 2 separate outings (>6km apart)
-    const fileInput = page.getByRole('dialog').locator('input[type="file"]')
-    await fileInput.setInputFiles([
+    await page.locator('input[type="file"]').setInputFiles([
       path.resolve('src/assets/images/Chukar_partridge_near_Haleakala_summit_Maui.jpg'),
       path.resolve('src/assets/images/Stellers_Jay_eating_cherries_Seattle_backyard.jpg'),
     ])
 
     // Should reach Review Outing step for the first cluster
     const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible({ timeout: 5_000 })
     await expect(dialog.getByText('Review Outing')).toBeVisible({ timeout: 10_000 })
 
     // The wizard should indicate multiple clusters (e.g., "Review Outing 1 of 2")

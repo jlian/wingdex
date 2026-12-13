@@ -460,6 +460,7 @@ function App() {
 function AppContent({ user, hasSession, sessionResolved, refetchSession, ensureAnonymousSession, onBeforeSignOut }: { user: UserInfo; hasSession: boolean; sessionResolved: boolean; refetchSession: () => Promise<unknown>; ensureAnonymousSession: () => Promise<boolean>; onBeforeSignOut: () => void }) {
   const { tab, subId, navigate, handleTabChange } = useHashRouter()
   const [showAddPhotos, setShowAddPhotos] = useState(false)
+  const [pendingUploadFiles, setPendingUploadFiles] = useState<File[] | null>(null)
   const data = useWingDexData(user.id, { hasSession })
 
   // Everything an anonymous account holds is the user's own now, and it lives
@@ -491,7 +492,7 @@ function AppContent({ user, hasSession, sessionResolved, refetchSession, ensureA
     void import('@/lib/clustering')
   }, [])
 
-  const handleAddPhotos = useCallback(() => {
+  const openAddPhotosFlow = useCallback((files?: File[]) => {
     // No sign-up gate. Identification runs on-device, so an anonymous visitor
     // costs nothing to serve, and gating the core feature behind an account was
     // asking for commitment before showing any value. Signing up is now about
@@ -503,14 +504,24 @@ function AppContent({ user, hasSession, sessionResolved, refetchSession, ensureA
     // background: the first step is photo selection, which needs no identity,
     // and on a cold worker the round trip is slow enough to feel like a dead
     // click. If it fails, close again and surface the error.
+    setPendingUploadFiles(files && files.length > 0 ? files : null)
     setShowAddPhotos(true)
     void ensureAnonymousSession().then((ok) => {
       if (!ok) {
         setShowAddPhotos(false)
+        setPendingUploadFiles(null)
         toast.error('Could not start a session. Please try again.')
       }
     })
   }, [ensureAnonymousSession])
+
+  const handleAddPhotos = useCallback(() => {
+    openAddPhotosFlow()
+  }, [openAddPhotosFlow])
+
+  const handleAddPhotosWithFiles = useCallback((files: File[]) => {
+    openAddPhotosFlow(files)
+  }, [openAddPhotosFlow])
 
   // Prompt to sign up exactly once, at the first save rather than the first
   // identification: saving is the moment there is something to lose. If they
@@ -531,6 +542,7 @@ function AppContent({ user, hasSession, sessionResolved, refetchSession, ensureA
 
   const handleCloseAddPhotos = useCallback(() => {
     setShowAddPhotos(false)
+    setPendingUploadFiles(null)
     const promptedUserId = promptSignupOnCloseRef.current
     if (!promptedUserId) return
     promptSignupOnCloseRef.current = null
@@ -586,7 +598,7 @@ function AppContent({ user, hasSession, sessionResolved, refetchSession, ensureA
   useEffect(() => {
     const meta = document.querySelector('meta[name="theme-color"]')
     if (meta) {
-      meta.setAttribute('content', resolvedTheme === 'dark' ? '#262e29' : '#e5ddd0')
+      meta.setAttribute('content', resolvedTheme === 'dark' ? '#1b211d' : '#f4efe6')
     }
   }, [resolvedTheme])
 
@@ -639,7 +651,7 @@ function AppContent({ user, hasSession, sessionResolved, refetchSession, ensureA
         <AppHeader onHome={() => navigate('home')}>
 
               {/* Nav tabs, WingDex + Outings (Home via logo, Settings via avatar) */}
-              <TabsList className="flex bg-transparent gap-1 h-auto p-0">
+              <TabsList className="flex bg-transparent gap-1 sm:gap-2 h-14 sm:h-15 p-0 rounded-none">
                 {navItems.map(item => (
                   <TabsTrigger
                     key={item.value}
@@ -647,12 +659,14 @@ function AppContent({ user, hasSession, sessionResolved, refetchSession, ensureA
                     onClick={() => {
                       if (item.value === tab && subId) navigate(item.value)
                     }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-md text-sm font-medium cursor-pointer
-                      data-[state=active]:bg-primary/10 data-[state=active]:text-primary
-                      data-[state=inactive]:text-muted-foreground hover:bg-[var(--pressed-highlight-hover)]
+                    className="relative flex items-center gap-1.5 h-full px-3 sm:px-4 rounded-none border-0 bg-transparent text-sm font-medium shadow-none cursor-pointer transition-colors
+                      data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-foreground
+                      data-[state=inactive]:text-muted-foreground hover:text-foreground
+                      after:absolute after:inset-x-2 after:bottom-0 after:h-[2px] after:bg-transparent after:transition-colors
+                      data-[state=active]:after:bg-primary
                       press-feel-tab"
                   >
-                    <item.icon size={18} />
+                    <item.icon size={17} />
                     {item.label}
                   </TabsTrigger>
                 ))}
@@ -709,6 +723,8 @@ function AppContent({ user, hasSession, sessionResolved, refetchSession, ensureA
               <HomePage
                 data={data}
                 onAddPhotos={handleAddPhotos}
+                onAddPhotosWithFiles={handleAddPhotosWithFiles}
+                isUploadOpen={showAddPhotos}
                 onAddPhotosIntent={prefetchAddPhotosFlow}
                 onSelectOuting={handleSelectOuting}
                 onSelectSpecies={handleSelectSpecies}
@@ -793,6 +809,7 @@ function AppContent({ user, hasSession, sessionResolved, refetchSession, ensureA
         <Suspense fallback={null}>
           <AddPhotosFlow
             data={data}
+            initialFiles={pendingUploadFiles ?? undefined}
             onClose={handleCloseAddPhotos}
             onOutingSaved={handleOutingSaved}
             ensureSessionReady={ensureAnonymousSession}

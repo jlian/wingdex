@@ -97,13 +97,13 @@ export function ModelDownloadGate({ onReady }: { onReady: () => void }) {
     : 0
 
   return (
-    <div className="flex flex-col gap-4 p-6 text-center">
+    <div className="flex flex-col gap-4 py-4 px-2 text-center">
       <div>
-        <h3 className="text-lg font-medium">Download the bird model</h3>
-        <p className="text-muted-foreground mt-1 text-sm">
+        <h3 className="font-serif text-xl font-semibold">Download the bird model</h3>
+        <p className="text-muted-foreground mt-1.5 text-sm leading-relaxed">
           {(MODEL_BYTES / MB).toFixed(0)} MB, once. After this, identification
           runs entirely on your device, works offline, and no photo ever leaves
-          your phone.
+          your device.
         </p>
       </div>
 

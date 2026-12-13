@@ -9,17 +9,17 @@ interface EmptyStateProps {
 
 export function EmptyState({ icon: IconComponent, title, description, children }: EmptyStateProps) {
   return (
-    <div className="px-4 sm:px-6 py-16 text-center space-y-3 max-w-3xl mx-auto">
+    <div className="px-4 sm:px-6 py-16 sm:py-20 text-center space-y-4 max-w-md mx-auto">
       <div className="flex justify-center">
-        <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
-          <IconComponent size={32} className="text-primary" />
-        </div>
+        <IconComponent size={34} className="text-primary/80" />
       </div>
-      <p className="text-lg text-muted-foreground">{title}</p>
-      {description && (
-        <p className="text-sm text-muted-foreground">{description}</p>
-      )}
-      {children}
+      <div className="space-y-1.5">
+        <p className="font-serif text-xl font-semibold text-foreground">{title}</p>
+        {description && (
+          <p className="text-sm text-muted-foreground leading-relaxed">{description}</p>
+        )}
+      </div>
+      {children && <div className="pt-2">{children}</div>}
     </div>
   )
 }
