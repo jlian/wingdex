@@ -422,7 +422,7 @@ function SpeciesDetail({
 
       <div className="px-4 sm:px-6 space-y-6">
         {/* Hero: full-width image with overlaid name + stats */}
-        <div className="w-full aspect-square sm:aspect-[4/3] rounded-xl bg-muted overflow-hidden shadow-sm relative">
+        <div className="w-full aspect-square sm:aspect-[4/3] rounded-lg bg-muted overflow-hidden ring-1 ring-inset ring-black/10 dark:ring-white/10 relative">
           {/* Base image layer always stays visible to avoid blank flashes */}
           {baseImageUrl && (
             <img

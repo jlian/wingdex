@@ -29,7 +29,6 @@ vi.mock('@/components/flows/OutingReview', () => ({
 function createDataStore(): WingDexDataStore {
   return {
     isLoading: false,
-    loadError: false,
     photos: [],
     outings: [],
     observations: [],
@@ -221,5 +220,61 @@ describe('AddPhotosFlow upload', () => {
     const badFile = new File(['bad'], 'test.raw')
     fireEvent.change(input, { target: { files: [badFile] } })
     await waitFor(() => expect(input.value).toBe(''))
+  })
+
+  it('waits for session resolution and account photo loading before checking initialFiles for duplicates', async () => {
+    const file = new File(['jpeg'], 'robin.jpg', { type: 'image/jpeg' })
+    vi.mocked(extractEXIF).mockResolvedValueOnce({ timestamp: '2026-08-01 12:00:00' })
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:robin')
+
+    const loadingData = { ...createDataStore(), isLoading: true, photos: [] }
+    const ensureSessionReady = vi.fn(async () => true)
+    const onClose = vi.fn()
+
+    const { rerender } = render(
+      <AddPhotosFlow
+        data={loadingData}
+        initialFiles={[file]}
+        sessionResolved={false}
+        onClose={onClose}
+        ensureSessionReady={ensureSessionReady}
+        userId="guest"
+      />,
+    )
+    expect(extractEXIF).not.toHaveBeenCalled()
+    expect(computeFileHash).not.toHaveBeenCalled()
+
+    // Session resolves to the returning user, but account photos are still loading.
+    rerender(
+      <AddPhotosFlow
+        data={loadingData}
+        initialFiles={[file]}
+        sessionResolved={true}
+        onClose={onClose}
+        ensureSessionReady={ensureSessionReady}
+        userId="user-123"
+      />,
+    )
+    expect(extractEXIF).not.toHaveBeenCalled()
+    expect(computeFileHash).not.toHaveBeenCalled()
+
+    // Account photos finish loading; duplicate detection now runs against them.
+    const loadedData = {
+      ...createDataStore(),
+      isLoading: false,
+      photos: [{ fileHash: 'hash-robin.jpg', exifTime: '2026-08-01 12:00:00' } as Photo],
+    }
+    rerender(
+      <AddPhotosFlow
+        data={loadedData}
+        initialFiles={[file]}
+        sessionResolved={true}
+        onClose={onClose}
+        ensureSessionReady={ensureSessionReady}
+        userId="user-123"
+      />,
+    )
+    await waitFor(() => expect(screen.getByText('Duplicate photos found')).toBeInTheDocument())
+    expect(computeFileHash).toHaveBeenCalledWith(file)
   })
 })

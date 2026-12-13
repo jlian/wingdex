@@ -255,7 +255,7 @@ function AuthGateModal({
         }}
       >
         <DialogHeader>
-          <DialogTitle>
+          <DialogTitle className="font-serif text-xl">
             {hasUnsavedSightings ? 'Keep your WingDex' : 'Start your WingDex'}
           </DialogTitle>
           {hasUnsavedSightings && (

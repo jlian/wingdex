@@ -28,7 +28,6 @@ import {
 import { BirdLogo } from '@/components/ui/bird-logo'
 import { EmptyState } from '@/components/ui/empty-state'
 import { BirdRow } from '@/components/ui/bird-row'
-import { StatCard } from '@/components/ui/stat-card'
 import { getDisplayName } from '@/lib/utils'
 import { formatStoredDate, formatStoredTimeWithTZ } from '@/lib/timezone'
 import { fetchWithLocalAuthRetry } from '@/lib/local-auth-fetch'
@@ -575,14 +574,25 @@ function OutingDetail({
       </div>
 
       {/* Summary stats */}
-      <div className="grid grid-cols-3 gap-3">
-        <StatCard value={groupedConfirmed.length + groupedPossible.length} label="Species" accent="text-primary" />
-        <StatCard value={groupedConfirmed.length} label="Confirmed" accent="text-secondary" />
-        <StatCard
-          value={observations.reduce((sum, o) => sum + o.count, 0)}
-          label="Total Count"
-          accent="text-primary"
-        />
+      <div className="grid grid-cols-3 divide-x divide-border rounded-lg border border-border bg-card">
+        <div className="px-3 py-3 sm:py-3.5 text-center">
+          <div className="text-xl sm:text-2xl font-semibold font-serif tabular-nums text-primary">
+            {groupedConfirmed.length + groupedPossible.length}
+          </div>
+          <div className="text-[11px] sm:text-xs text-muted-foreground mt-0.5">Species</div>
+        </div>
+        <div className="px-3 py-3 sm:py-3.5 text-center">
+          <div className="text-xl sm:text-2xl font-semibold font-serif tabular-nums text-foreground">
+            {groupedConfirmed.length}
+          </div>
+          <div className="text-[11px] sm:text-xs text-muted-foreground mt-0.5">Confirmed</div>
+        </div>
+        <div className="px-3 py-3 sm:py-3.5 text-center">
+          <div className="text-xl sm:text-2xl font-semibold font-serif tabular-nums text-primary">
+            {observations.reduce((sum, o) => sum + o.count, 0)}
+          </div>
+          <div className="text-[11px] sm:text-xs text-muted-foreground mt-0.5">Total Count</div>
+        </div>
       </div>
 
       {/* Location */}

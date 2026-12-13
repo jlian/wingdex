@@ -14,3 +14,5 @@ export function getDisplayName(speciesName: string): string {
 export function getScientificName(speciesName: string): string | undefined {
   return speciesName.match(/\(([^)]+)\)/)?.[1]
 }
+
+export const PHOTO_FILE_ACCEPT = 'image/*,.arw,.cr2,.dng,.nef,.nrw,.pef,.srw,.raw'

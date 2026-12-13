@@ -20,12 +20,12 @@ import { authClient } from '@/lib/auth-client'
 import { fetchWithLocalAuthRetry } from '@/lib/local-auth-fetch'
 import { logClientFailure } from '@/lib/client-log'
 import { getEmojiAvatarColor, emojiForBirdName, emojiAvatarDataUrl } from '@/lib/fun-names'
+import { PHOTO_FILE_ACCEPT } from '@/lib/utils'
 import { useAuthGate } from '@/hooks/use-auth-gate'
 import type { OutingSortField, SortDir as OutingSortDir } from '@/components/pages/OutingsPage'
 import type { SortField as WingDexSortField, SortDir as WingDexSortDir } from '@/components/pages/WingDexPage'
 
 import HomePage from '@/components/pages/HomePage'
-import LandingPage from '@/components/pages/LandingPage'
 
 const OutingsPage = lazy(() => import('@/components/pages/OutingsPage'))
 const WingDexPage = lazy(() => import('@/components/pages/WingDexPage'))
@@ -154,7 +154,7 @@ function useHashRouter() {
 
 // ─── App ──────────────────────────────────────────────────
 
-function App({ initialUpload = false }: { initialUpload?: boolean }) {
+function App() {
   const sessionState = authClient.useSession()
   const session = sessionState.data
   const isSessionPending = sessionState.isPending
@@ -171,12 +171,29 @@ function App({ initialUpload = false }: { initialUpload?: boolean }) {
   // Only the first check matters: once the answer is known, later refetches keep
   // showing it rather than blanking the header again.
   const [sessionResolved, setSessionResolved] = useState(false)
+  // Live above the blocksForAccountMerge gate so a batch picked during initial
+  // session resolution survives the temporary AppContent unmount.
+  const [showAddPhotos, setShowAddPhotos] = useState(false)
+  const [pendingUploadFiles, setPendingUploadFiles] = useState<File[] | null>(null)
+  const homeFileInputRef = useRef<HTMLInputElement>(null)
+  const sessionUserRef = useRef(session?.user ?? null)
+  sessionUserRef.current = session?.user ?? null
+  const isSessionPendingRef = useRef(isSessionPending)
+  isSessionPendingRef.current = isSessionPending
+  const sessionWaitersRef = useRef<Array<() => void>>([])
   // Starts as a guest rather than null: with no BootShell, the app renders
   // immediately and a real session upgrades this in place when it resolves.
   const [user, setUser] = useState<UserInfo>(() => getGuestUser())
 
   useEffect(() => {
-    if (!isSessionPending) setSessionResolved(true)
+    if (!isSessionPending) {
+      setSessionResolved(true)
+      const waiters = sessionWaitersRef.current
+      if (waiters.length > 0) {
+        sessionWaitersRef.current = []
+        for (const resolve of waiters) resolve()
+      }
+    }
   }, [isSessionPending])
 
   const fetchLinkedProviders = useCallback(async (): Promise<string[]> => {
@@ -273,7 +290,14 @@ function App({ initialUpload = false }: { initialUpload?: boolean }) {
    * loop, matching the previous on-load behavior.
    */
   const ensureAnonymousSession = useCallback(async (): Promise<boolean> => {
-    if (session?.user) return true
+    // Wait for the initial session check so a returning user selecting photos
+    // before getSession finishes does not trigger an anonymous sign-in.
+    if (isSessionPendingRef.current) {
+      await new Promise<void>((resolve) => {
+        sessionWaitersRef.current.push(resolve)
+      })
+    }
+    if (sessionUserRef.current) return true
     if (anonBootstrapPromise.current) return anonBootstrapPromise.current
     if (anonBootstrapStarted.current) return false
     if (anonBootstrapFailed) {
@@ -319,7 +343,43 @@ function App({ initialUpload = false }: { initialUpload?: boolean }) {
 
     anonBootstrapPromise.current = inFlight
     return inFlight
-  }, [session, anonBootstrapFailed])
+  }, [anonBootstrapFailed])
+
+  const openAddPhotosFlow = useCallback((files?: File[]) => {
+    // No sign-up gate. Identification runs on-device, so an anonymous visitor
+    // costs nothing to serve, and gating the core feature behind an account was
+    // asking for commitment before showing any value. Signing up is now about
+    // keeping the results: an anonymous account lives in one browser and is lost
+    // when cookies are cleared, while a passkey makes it durable and portable.
+    //
+    // The flow still uploads and persists under a real user id, so the anonymous
+    // account has to exist. Open the dialog first and create it in the
+    // background: the first step is photo selection, which needs no identity,
+    // and on a cold worker the round trip is slow enough to feel like a dead
+    // click. If it fails, close again and surface the error.
+    setPendingUploadFiles(files && files.length > 0 ? files : null)
+    setShowAddPhotos(true)
+    void ensureAnonymousSession().then((ok) => {
+      if (!ok) {
+        setShowAddPhotos(false)
+        setPendingUploadFiles(null)
+        toast.error('Could not start a session. Please try again.')
+      }
+    })
+  }, [ensureAnonymousSession])
+
+  const closeAddPhotosFlow = useCallback(() => {
+    setShowAddPhotos(false)
+    setPendingUploadFiles(null)
+  }, [])
+
+  const triggerHomeFilePicker = useCallback(() => {
+    if (homeFileInputRef.current) {
+      homeFileInputRef.current.click()
+    } else {
+      openAddPhotosFlow()
+    }
+  }, [openAddPhotosFlow])
 
   const resumeAccountMerge = useCallback(async () => {
     const mergeToken = pendingAccountMergeToken()
@@ -417,50 +477,104 @@ function App({ initialUpload = false }: { initialUpload?: boolean }) {
     setAccountMergeState('idle')
     await authClient.signOut()
   }
-  if (blocksForAccountMerge) {
-    return (
-      <main className="min-h-screen bg-background text-foreground grid place-items-center px-6">
-        <div className="w-full max-w-sm space-y-5 text-center">
-          <BirdLogo className="mx-auto h-14 w-14" />
-          <div className="space-y-2">
-            <h1 className="font-serif text-3xl font-semibold">Keeping your WingDex...</h1>
+
+  // Keep the Home file input mounted above the loading and merge gates so a
+  // native picker opened before session resolution still delivers onChange.
+  return (
+    <>
+      {!showAddPhotos && (
+        <input
+          ref={homeFileInputRef}
+          type="file"
+          accept={PHOTO_FILE_ACCEPT}
+          multiple
+          className="hidden"
+          onChange={(event) => {
+            const files = Array.from(event.target.files || [])
+            event.target.value = ''
+            if (files.length > 0) openAddPhotosFlow(files)
+          }}
+        />
+      )}
+      {blocksForAccountMerge ? (
+        <main className="min-h-screen bg-background text-foreground grid place-items-center px-6">
+          <div className="w-full max-w-sm space-y-5 text-center">
+            <BirdLogo className="mx-auto h-14 w-14" />
+            <div className="space-y-2">
+              <h1 className="font-serif text-3xl font-semibold">Keeping your WingDex...</h1>
+              {accountMergeState === 'failed' && (
+                <p className="text-sm text-muted-foreground">
+                  Your original sightings are safe. Retry to finish adding them to this account.
+                </p>
+              )}
+            </div>
             {accountMergeState === 'failed' && (
-              <p className="text-sm text-muted-foreground">
-                Your original sightings are safe. Retry to finish adding them to this account.
-              </p>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  className="h-11 w-full bg-primary px-4 font-medium text-primary-foreground"
+                  onClick={() => void resumeAccountMerge()}
+                >
+                  Retry
+                </button>
+                <button
+                  type="button"
+                  className="h-11 w-full border border-border px-4 font-medium"
+                  onClick={() => void abandonAccountMerge()}
+                >
+                  Sign out
+                </button>
+              </div>
             )}
           </div>
-          {accountMergeState === 'failed' && (
-            <div className="space-y-2">
-              <button
-                type="button"
-                className="h-11 w-full bg-primary px-4 font-medium text-primary-foreground"
-                onClick={() => void resumeAccountMerge()}
-              >
-                Retry
-              </button>
-              <button
-                type="button"
-                className="h-11 w-full border border-border px-4 font-medium"
-                onClick={() => void abandonAccountMerge()}
-              >
-                Sign out
-              </button>
-            </div>
-          )}
-        </div>
-      </main>
-    )
-  }
-
-  // A guest is a placeholder identity with no server row, so data fetching waits
-  // until a real session exists.
-  return <AppContent initialUpload={initialUpload} user={user} hasSession={Boolean(session?.user)} sessionResolved={sessionResolved} refetchSession={refetchSession} ensureAnonymousSession={ensureAnonymousSession} onBeforeSignOut={() => { explicitSignOutRef.current = true; discardUnboundAccountMergeToken() }} />
+        </main>
+      ) : (
+        // A guest is a placeholder identity with no server row, so data fetching waits
+        // until a real session exists.
+        <AppContent
+          user={user}
+          hasSession={Boolean(session?.user)}
+          sessionResolved={sessionResolved}
+          refetchSession={refetchSession}
+          ensureAnonymousSession={ensureAnonymousSession}
+          showAddPhotos={showAddPhotos}
+          pendingUploadFiles={pendingUploadFiles}
+          onOpenAddPhotos={openAddPhotosFlow}
+          onCloseAddPhotos={closeAddPhotosFlow}
+          onPickHomePhotos={triggerHomeFilePicker}
+          onBeforeSignOut={() => { explicitSignOutRef.current = true; discardUnboundAccountMergeToken() }}
+        />
+      )}
+    </>
+  )
 }
 
-function AppContent({ initialUpload, user, hasSession, sessionResolved, refetchSession, ensureAnonymousSession, onBeforeSignOut }: { initialUpload: boolean; user: UserInfo; hasSession: boolean; sessionResolved: boolean; refetchSession: () => Promise<unknown>; ensureAnonymousSession: () => Promise<boolean>; onBeforeSignOut: () => void }) {
+function AppContent({
+  user,
+  hasSession,
+  sessionResolved,
+  refetchSession,
+  ensureAnonymousSession,
+  showAddPhotos,
+  pendingUploadFiles,
+  onOpenAddPhotos,
+  onCloseAddPhotos,
+  onPickHomePhotos,
+  onBeforeSignOut,
+}: {
+  user: UserInfo
+  hasSession: boolean
+  sessionResolved: boolean
+  refetchSession: () => Promise<unknown>
+  ensureAnonymousSession: () => Promise<boolean>
+  showAddPhotos: boolean
+  pendingUploadFiles: File[] | null
+  onOpenAddPhotos: (files?: File[]) => void
+  onCloseAddPhotos: () => void
+  onPickHomePhotos: () => void
+  onBeforeSignOut: () => void
+}) {
   const { tab, subId, navigate, handleTabChange } = useHashRouter()
-  const [showAddPhotos, setShowAddPhotos] = useState(false)
   const data = useWingDexData(user.id, { hasSession })
 
   // Everything an anonymous account holds is the user's own now, and it lives
@@ -493,33 +607,12 @@ function AppContent({ initialUpload, user, hasSession, sessionResolved, refetchS
   }, [])
 
   const handleAddPhotos = useCallback(() => {
-    // No sign-up gate. Identification runs on-device, so an anonymous visitor
-    // costs nothing to serve, and gating the core feature behind an account was
-    // asking for commitment before showing any value. Signing up is now about
-    // keeping the results: an anonymous account lives in one browser and is lost
-    // when cookies are cleared, while a passkey makes it durable and portable.
-    //
-    // The flow still uploads and persists under a real user id, so the anonymous
-    // account has to exist. Open the dialog first and create it in the
-    // background: the first step is photo selection, which needs no identity,
-    // and on a cold worker the round trip is slow enough to feel like a dead
-    // click. If it fails, close again and surface the error.
-    setShowAddPhotos(true)
-    void ensureAnonymousSession().then((ok) => {
-      if (!ok) {
-        setShowAddPhotos(false)
-        toast.error('Could not start a session. Please try again.')
-      }
-    })
-  }, [ensureAnonymousSession])
+    onOpenAddPhotos()
+  }, [onOpenAddPhotos])
 
-  const initialUploadStarted = useRef(false)
-  useEffect(() => {
-    if (!initialUpload || initialUploadStarted.current) return
-    initialUploadStarted.current = true
-    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + '#home')
-    handleAddPhotos()
-  }, [initialUpload, handleAddPhotos])
+  const handleAddPhotosWithFiles = useCallback((files: File[]) => {
+    onOpenAddPhotos(files)
+  }, [onOpenAddPhotos])
 
   // Prompt to sign up exactly once, at the first save rather than the first
   // identification: saving is the moment there is something to lose. If they
@@ -539,7 +632,7 @@ function AppContent({ initialUpload, user, hasSession, sessionResolved, refetchS
   }, [hasSession, user.id, user.isAnonymous])
 
   const handleCloseAddPhotos = useCallback(() => {
-    setShowAddPhotos(false)
+    onCloseAddPhotos()
     const promptedUserId = promptSignupOnCloseRef.current
     if (!promptedUserId) return
     promptSignupOnCloseRef.current = null
@@ -549,7 +642,7 @@ function AppContent({ initialUpload, user, hasSession, sessionResolved, refetchS
       return
     }
     openSignIn()
-  }, [openSignIn])
+  }, [onCloseAddPhotos, openSignIn])
 
   const handleSelectOuting = useCallback((id: string) => {
     navigate('outings', id)
@@ -595,7 +688,7 @@ function AppContent({ initialUpload, user, hasSession, sessionResolved, refetchS
   useEffect(() => {
     const meta = document.querySelector('meta[name="theme-color"]')
     if (meta) {
-      meta.setAttribute('content', resolvedTheme === 'dark' ? '#262e29' : '#e5ddd0')
+      meta.setAttribute('content', resolvedTheme === 'dark' ? '#1b211d' : '#f4efe6')
     }
   }, [resolvedTheme])
 
@@ -637,14 +730,6 @@ function AppContent({ initialUpload, user, hasSession, sessionResolved, refetchS
   ]
   const avatarColorClass = getEmojiAvatarColor(user.image)
   const isEmojiAvatar = avatarColorClass.length > 0
-  const [explicitApp] = useState(() => window.location.hash === '#home' || window.location.hash === '#upload')
-  const landingHome = tab === 'home' && !explicitApp && data.dex.length === 0
-    && data.outings.length === 0
-    && (showAddPhotos || (sessionResolved && !data.isLoading && !data.loadError))
-
-  useEffect(() => {
-    delete document.documentElement.dataset.booting
-  }, [])
 
   return (
     <div className="min-h-dvh bg-background flex flex-col">
@@ -656,7 +741,7 @@ function AppContent({ initialUpload, user, hasSession, sessionResolved, refetchS
         <AppHeader onHome={() => navigate('home')}>
 
               {/* Nav tabs, WingDex + Outings (Home via logo, Settings via avatar) */}
-              <TabsList className="flex bg-transparent gap-1 h-auto p-0">
+              <TabsList className="flex bg-transparent gap-1 sm:gap-2 h-14 sm:h-15 p-0 rounded-none">
                 {navItems.map(item => (
                   <TabsTrigger
                     key={item.value}
@@ -664,12 +749,14 @@ function AppContent({ initialUpload, user, hasSession, sessionResolved, refetchS
                     onClick={() => {
                       if (item.value === tab && subId) navigate(item.value)
                     }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-md text-sm font-medium cursor-pointer
-                      data-[state=active]:bg-primary/10 data-[state=active]:text-primary
-                      data-[state=inactive]:text-muted-foreground hover:bg-[var(--pressed-highlight-hover)]
+                    className="relative flex items-center gap-1.5 h-full px-3 sm:px-4 rounded-none border-0 bg-transparent text-sm font-medium shadow-none cursor-pointer transition-colors
+                      data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-foreground
+                      data-[state=inactive]:text-muted-foreground hover:text-foreground
+                      after:absolute after:inset-x-2 after:bottom-0 after:h-[2px] after:bg-transparent after:transition-colors
+                      data-[state=active]:after:bg-primary
                       press-feel-tab"
                   >
-                    <item.icon size={18} />
+                    <item.icon size={17} />
                     {item.label}
                   </TabsTrigger>
                 ))}
@@ -720,17 +807,19 @@ function AppContent({ initialUpload, user, hasSession, sessionResolved, refetchS
         </AppHeader>
 
         {/* ── Main content ────────────────────────────────── */}
-        <main className={`w-full max-w-3xl mx-auto pb-8 flex-1${landingHome ? ' xl:max-w-7xl' : ''}`}>
+        <main className="w-full max-w-3xl mx-auto pb-8 flex-1">
           {tab === 'home' && (
             <TabsContent value="home" className="mt-0">
-              {landingHome ? <LandingPage embedded onUpload={handleAddPhotos} onUploadIntent={prefetchAddPhotosFlow} /> : <HomePage
+              <HomePage
                 data={data}
                 onAddPhotos={handleAddPhotos}
+                onAddPhotosWithFiles={handleAddPhotosWithFiles}
+                onPickPhotos={onPickHomePhotos}
                 onAddPhotosIntent={prefetchAddPhotosFlow}
                 onSelectOuting={handleSelectOuting}
                 onSelectSpecies={handleSelectSpecies}
                 onNavigate={handleNavigate}
-              />}
+              />
             </TabsContent>
           )}
 
@@ -810,6 +899,8 @@ function AppContent({ initialUpload, user, hasSession, sessionResolved, refetchS
         <Suspense fallback={null}>
           <AddPhotosFlow
             data={data}
+            initialFiles={pendingUploadFiles ?? undefined}
+            sessionResolved={sessionResolved}
             onClose={handleCloseAddPhotos}
             onOutingSaved={handleOutingSaved}
             ensureSessionReady={ensureAnonymousSession}

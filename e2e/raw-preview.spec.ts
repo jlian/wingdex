@@ -8,7 +8,7 @@ test.describe('embedded JPEG preview import', () => {
   ]) {
     const { extension, layout, orientation } = fixtureCase
     test(`imports a TIFF JPEG ${layout} named .${extension} with orientation ${orientation}`, async ({ page }) => {
-      await page.goto('/#home')
+      await page.goto('/')
       const fixture = await page.evaluate(async ({ extension, layout, orientation, littleEndian }) => {
         const makeJpeg = async (width: number, height: number) => {
           const canvas = document.createElement('canvas')
@@ -55,7 +55,6 @@ test.describe('embedded JPEG preview import', () => {
         return { base64 }
       }, fixtureCase)
 
-      await page.getByRole('button', { name: 'Identify Birds', exact: true }).click()
       await expect(page.locator('input[type="file"]')).toHaveAttribute('accept', new RegExp(`\\.${extension.toLowerCase()}`))
       await page.locator('input[type="file"]').setInputFiles({
         name: `synthetic.${extension}`,
@@ -73,8 +72,7 @@ test.describe('embedded JPEG preview import', () => {
   }
 
   test('explains an unsupported image and allows another selection', async ({ page }) => {
-    await page.goto('/#home')
-    await page.getByRole('button', { name: 'Identify Birds', exact: true }).click()
+    await page.goto('/')
     await page.locator('input[type="file"]').setInputFiles({
       name: 'unsupported.raw',
       mimeType: '',

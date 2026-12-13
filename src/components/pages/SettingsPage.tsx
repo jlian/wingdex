@@ -248,8 +248,8 @@ export default function SettingsPage({ data, user, onSignIn, onSignedOut, onProf
       </div>
 
       {user.isAnonymous && (
-      <Card className="p-4 space-y-3">
-        <h3 className="font-semibold text-foreground">Profile</h3>
+      <Card className="p-5 space-y-3">
+        <h3 className="font-serif text-base font-semibold text-foreground">Profile</h3>
         <p className="text-sm text-muted-foreground">
           Create account or sign in to access your saved sightings and passkeys.
         </p>
@@ -261,11 +261,11 @@ export default function SettingsPage({ data, user, onSignIn, onSignedOut, onProf
       )}
 
       {!user.isAnonymous && (
-      <Card className="p-4 space-y-4">
+      <Card className="p-5 space-y-4">
         {/* Keep nickname generation and editing as explicit server writes so the
           display name and avatar are saved through one profile path. */}
-        <div className="space-y-2">
-          <h3 className="font-semibold text-foreground">Profile</h3>
+        <div className="space-y-1.5">
+          <h3 className="font-serif text-base font-semibold text-foreground">Profile</h3>
           <p className="text-sm text-muted-foreground flex items-center gap-1.5">
             Welcome, <button
               type="button"
@@ -341,9 +341,9 @@ export default function SettingsPage({ data, user, onSignIn, onSignedOut, onProf
 
       {/* Passkeys */}
       {!user.isAnonymous && (
-      <Card className="p-4 space-y-4">
-        <div className="space-y-2">
-          <h3 className="font-semibold text-foreground">Passkeys</h3>
+      <Card className="p-5 space-y-4">
+        <div className="space-y-1.5">
+          <h3 className="font-serif text-base font-semibold text-foreground">Passkeys</h3>
           <p className="text-sm text-muted-foreground">
             Passkeys let you sign in securely with biometrics on your devices.
           </p>
@@ -443,9 +443,9 @@ export default function SettingsPage({ data, user, onSignIn, onSignedOut, onProf
       )}
 
       {/* Appearance */}
-      <Card className="p-4 space-y-4">
-        <div className="space-y-2">
-          <h3 className="font-semibold text-foreground">Appearance</h3>
+      <Card className="p-5 space-y-4">
+        <div className="space-y-1.5">
+          <h3 className="font-serif text-base font-semibold text-foreground">Appearance</h3>
           <p className="text-sm text-muted-foreground">
             Choose your preferred color scheme
           </p>
@@ -473,9 +473,9 @@ export default function SettingsPage({ data, user, onSignIn, onSignedOut, onProf
           reserved for recovery; middleware enforces the same registered-account
           boundary for the Settings surface. */}
       {!user.isAnonymous && (
-      <Card className="p-4 space-y-4">
-        <div className="space-y-2">
-          <h3 className="font-semibold text-foreground">Import &amp; Export</h3>
+      <Card className="p-5 space-y-4">
+        <div className="space-y-1.5">
+          <h3 className="font-serif text-base font-semibold text-foreground">Import &amp; Export</h3>
           <p className="text-sm text-muted-foreground">
             Import your eBird life list or export your sightings as CSV
           </p>
@@ -521,7 +521,7 @@ export default function SettingsPage({ data, user, onSignIn, onSignedOut, onProf
 
                 <p className="text-xs text-muted-foreground">
                   eBird records times in the timezone of the device that submitted
-                  the checklist &mdash; typically your phone&apos;s home timezone.
+                  the checklist, typically your phone&apos;s home timezone.
                   This includes Merlin: if you ID photos from a trip abroad at
                   home, Merlin maps the photo&apos;s time to your device&apos;s
                   timezone. If you only bird locally, choose &ldquo;None&rdquo;.
@@ -614,11 +614,11 @@ export default function SettingsPage({ data, user, onSignIn, onSignedOut, onProf
       {/* Old Account card removed -- now rendered above Appearance */}
 
       {/* Bird Identification */}
-      <Card className="p-4 space-y-4">
-        <div className="space-y-2">
-          <h3 className="font-semibold text-foreground">Bird Identification</h3>
+      <Card className="p-5 space-y-4">
+        <div className="space-y-1.5">
+          <h3 className="font-serif text-base font-semibold text-foreground">Bird Identification</h3>
           <p className="text-sm text-muted-foreground">
-            Settings for AI species identification
+            On-device species identification
           </p>
         </div>
         <div className="flex items-center justify-between gap-4">
@@ -644,9 +644,9 @@ export default function SettingsPage({ data, user, onSignIn, onSignedOut, onProf
       </Card>
 
       {/* Account Management */}
-      <Card className="p-4 space-y-4">
-        <div className="space-y-2">
-          <h3 className="font-semibold text-foreground">Account Management</h3>
+      <Card className="p-5 space-y-4">
+        <div className="space-y-1.5">
+          <h3 className="font-serif text-base font-semibold text-foreground">Account Management</h3>
           <p className="text-sm text-muted-foreground">
             Manage your data and account
           </p>

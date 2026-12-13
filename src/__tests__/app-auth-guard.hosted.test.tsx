@@ -4,11 +4,12 @@
  */
 
 import { render } from '@testing-library/react'
-import { fireEvent, screen } from '@testing-library/dom'
+import { fireEvent, screen, waitFor } from '@testing-library/dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockUseSession = vi.fn()
 const mockSignInAnonymous = vi.fn()
+const mockAddPhotosFlow = vi.fn()
 
 vi.mock('@/lib/auth-client', () => ({
   authClient: {
@@ -59,10 +60,6 @@ vi.mock('@phosphor-icons/react', () => ({
   Bird: () => <span>Bird</span>,
   Gear: () => <span>Gear</span>,
   MapPin: () => <span>MapPin</span>,
-  Camera: () => <span>Camera</span>,
-  CheckCircle: () => <span>CheckCircle</span>,
-  CalendarBlank: () => <span>CalendarBlank</span>,
-  CaretRight: () => <span>CaretRight</span>,
   GithubLogo: () => <span>GithubLogo</span>,
   AppleLogo: () => <span>AppleLogo</span>,
   UserCircle: () => <span>UserCircle</span>,
@@ -74,7 +71,19 @@ vi.mock('@phosphor-icons/react', () => ({
 }))
 
 vi.mock('@/components/pages/HomePage', () => ({
-  default: () => <div>HomePage</div>,
+  default: ({ onAddPhotosWithFiles }: { onAddPhotosWithFiles?: (files: File[]) => void }) => (
+    <div>
+      HomePage
+      {onAddPhotosWithFiles && (
+        <button
+          type="button"
+          onClick={() => onAddPhotosWithFiles([new File(['img'], 'robin.jpg', { type: 'image/jpeg' })])}
+        >
+          Pick batch
+        </button>
+      )}
+    </div>
+  ),
 }))
 
 vi.mock('@/components/pages/OutingsPage', () => ({
@@ -90,7 +99,14 @@ vi.mock('@/components/pages/SettingsPage', () => ({
 }))
 
 vi.mock('@/components/flows/AddPhotosFlow', () => ({
-  default: () => null,
+  default: (props: { initialFiles?: File[]; userId: string }) => {
+    mockAddPhotosFlow(props)
+    return (
+      <div data-testid="add-photos-flow">
+        {props.userId}:{props.initialFiles?.map(file => file.name).join(',') ?? ''}
+      </div>
+    )
+  },
 }))
 
 vi.mock('@/hooks/use-auth-gate', () => ({
@@ -123,7 +139,7 @@ describe('App auth guard (hosted runtime)', () => {
     const { default: App } = await import('@/App')
     render(<App />)
 
-    expect(await screen.findByRole('heading', { level: 1, name: /Bird photos in/ })).toBeInTheDocument()
+    expect(await screen.findByText('HomePage')).toBeInTheDocument()
   })
 
   it('renders the app while the hosted session check is still in flight', async () => {
@@ -155,7 +171,7 @@ describe('App auth guard (hosted runtime)', () => {
     const { default: App } = await import('@/App')
     render(<App />)
 
-    expect(await screen.findByRole('heading', { level: 1, name: /Bird photos in/ })).toBeInTheDocument()
+    expect(await screen.findByText('HomePage')).toBeInTheDocument()
   })
 
   it('renders app content for anonymous session (demo-first)', async () => {
@@ -168,9 +184,87 @@ describe('App auth guard (hosted runtime)', () => {
     const { default: App } = await import('@/App')
     render(<App />)
 
-    // Empty anonymous accounts keep the same home as new visitors.
-    expect(await screen.findByRole('heading', { level: 1, name: /Bird photos in/ })).toBeInTheDocument()
+    // Anonymous users see the app (demo-first UX)
+    expect(await screen.findByText('HomePage')).toBeInTheDocument()
     // Log-in entry point should be visible in the header
     expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument()
+  })
+
+  it('preserves photos selected before initial session resolution across the merge gate', async () => {
+    mockAddPhotosFlow.mockClear()
+    mockSignInAnonymous.mockClear()
+    const refetch = vi.fn().mockResolvedValue(undefined)
+    mockUseSession.mockReturnValue({ data: null, isPending: true, refetch })
+
+    const { default: App } = await import('@/App')
+    const { rerender } = render(<App />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Pick batch' }))
+    expect(mockSignInAnonymous).not.toHaveBeenCalled()
+
+    // Session resolves to a returning registered user, briefly passing through
+    // blocksForAccountMerge (which unmounts and remounts AppContent).
+    mockUseSession.mockReturnValue({
+      data: {
+        user: {
+          id: 'user-123',
+          name: 'octocat',
+          image: '',
+          email: 'octocat@example.com',
+          isAnonymous: false,
+        },
+      },
+      isPending: false,
+      refetch,
+    })
+    rerender(<App />)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('add-photos-flow')).toHaveTextContent('user-123:robin.jpg')
+    })
+    expect(mockSignInAnonymous).not.toHaveBeenCalled()
+  })
+
+  it('keeps the Home file input mounted across session resolution and the merge gate', async () => {
+    mockAddPhotosFlow.mockClear()
+    mockSignInAnonymous.mockClear()
+    const refetch = vi.fn().mockResolvedValue(undefined)
+    mockUseSession.mockReturnValue({ data: null, isPending: true, refetch })
+
+    const { default: App } = await import('@/App')
+    const { rerender } = render(<App />)
+
+    const inputBefore = document.querySelector<HTMLInputElement>('input[type="file"]')
+    expect(inputBefore).not.toBeNull()
+
+    // Simulate the returning user's session resolving while the native picker is open.
+    mockUseSession.mockReturnValue({
+      data: {
+        user: {
+          id: 'user-123',
+          name: 'octocat',
+          image: '',
+          email: 'octocat@example.com',
+          isAnonymous: false,
+        },
+      },
+      isPending: false,
+      refetch,
+    })
+    rerender(<App />)
+
+    // Wait for the merge gate to finish and AppContent to remount.
+    await screen.findByText('HomePage')
+    expect(document.querySelector('input[type="file"]')).toBe(inputBefore)
+
+    // Files selected afterward still deliver onChange through the same input.
+    fireEvent.change(inputBefore!, {
+      target: { files: [new File(['img'], 'heron.jpg', { type: 'image/jpeg' })] },
+    })
+
+    await waitFor(() => {
+      expect(screen.getByTestId('add-photos-flow')).toHaveTextContent('user-123:heron.jpg')
+    })
+    expect(mockSignInAnonymous).not.toHaveBeenCalled()
   })
 })

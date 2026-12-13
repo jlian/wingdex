@@ -1,8 +1,9 @@
 name: Cleanup Preview
 
 on:
-  # Run only trusted base-branch code, including when a fork PR closes.
-  pull_request_target:
+  # Same-repo PRs deploy previews under pull_request, so close cleanup uses the
+  # same trigger (and complies with GitHub's default pull_request_target block).
+  pull_request:
     types: [closed]
   workflow_dispatch:
     inputs:

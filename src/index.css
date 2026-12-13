@@ -16,70 +16,70 @@
 }
 
 :root {
-  --background: oklch(0.88 0.03 85);
-  --foreground: oklch(0.25 0.02 155);
+  --background: oklch(0.955 0.014 84);
+  --foreground: oklch(0.22 0.018 145);
 
-  --card: oklch(0.97 0.01 85);
-  --card-foreground: oklch(0.25 0.02 155);
-  --popover: oklch(0.97 0.01 85);
-  --popover-foreground: oklch(0.25 0.02 155);
+  --card: oklch(0.98 0.008 84);
+  --card-foreground: oklch(0.22 0.018 145);
+  --popover: oklch(0.985 0.007 84);
+  --popover-foreground: oklch(0.22 0.018 145);
 
-  --primary: oklch(0.45 0.08 155);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.55 0.04 240);
-  --secondary-foreground: oklch(0.99 0 0);
-  --muted: oklch(0.92 0.02 85);
-  --muted-foreground: oklch(0.55 0.04 240);
-  --accent: oklch(0.86 0.02 85);
-  --accent-foreground: oklch(0.25 0.02 155);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.99 0 0);
+  --primary: oklch(0.39 0.085 152);
+  --primary-foreground: oklch(0.98 0.006 85);
+  --secondary: oklch(0.91 0.016 82);
+  --secondary-foreground: oklch(0.26 0.02 145);
+  --muted: oklch(0.92 0.015 84);
+  --muted-foreground: oklch(0.47 0.016 78);
+  --accent: oklch(0.905 0.018 84);
+  --accent-foreground: oklch(0.22 0.018 145);
+  --destructive: oklch(0.51 0.18 26);
+  --destructive-foreground: oklch(0.98 0.006 85);
 
-  --border: oklch(0.80 0.02 85);
-  --input: oklch(0.80 0.02 85);
-  --ring: oklch(0.45 0.08 155);
+  --border: oklch(0.865 0.016 82);
+  --input: oklch(0.83 0.016 82);
+  --ring: oklch(0.39 0.085 152);
 
-  --radius: 0.75rem;
+  --radius: 0.5rem;
 
-  --pressed-highlight: oklch(0.82 0.03 85);
-  --pressed-highlight-hover: oklch(0.86 0.03 85);
+  --pressed-highlight: oklch(0.89 0.018 83);
+  --pressed-highlight-hover: oklch(0.925 0.014 84);
 }
 
 .dark {
-  --pressed-highlight: oklch(0.24 0.02 155);
-  --pressed-highlight-hover: oklch(0.20 0.02 155);
+  --pressed-highlight: oklch(0.25 0.016 148);
+  --pressed-highlight-hover: oklch(0.215 0.015 148);
 
-  --background: oklch(0.18 0.02 155);
-  --foreground: oklch(0.92 0.01 85);
+  --background: oklch(0.165 0.014 148);
+  --foreground: oklch(0.92 0.012 85);
 
-  --card: oklch(0.22 0.02 155);
-  --card-foreground: oklch(0.92 0.01 85);
-  --popover: oklch(0.22 0.02 155);
-  --popover-foreground: oklch(0.92 0.01 85);
+  --card: oklch(0.20 0.015 148);
+  --card-foreground: oklch(0.92 0.012 85);
+  --popover: oklch(0.21 0.015 148);
+  --popover-foreground: oklch(0.92 0.012 85);
 
-  --primary: oklch(0.58 0.10 155);
-  --primary-foreground: oklch(0.12 0.02 155);
-  --secondary: oklch(0.35 0.04 240);
-  --secondary-foreground: oklch(0.92 0.01 85);
-  --muted: oklch(0.26 0.02 155);
-  --muted-foreground: oklch(0.65 0.03 85);
-  --accent: oklch(0.22 0.01 155);
-  --accent-foreground: oklch(0.92 0.01 85);
-  --destructive: oklch(0.65 0.22 27.325);
-  --destructive-foreground: oklch(0.99 0 0);
+  --primary: oklch(0.64 0.10 150);
+  --primary-foreground: oklch(0.14 0.016 148);
+  --secondary: oklch(0.25 0.016 148);
+  --secondary-foreground: oklch(0.90 0.012 85);
+  --muted: oklch(0.23 0.015 148);
+  --muted-foreground: oklch(0.67 0.016 84);
+  --accent: oklch(0.25 0.016 148);
+  --accent-foreground: oklch(0.92 0.012 85);
+  --destructive: oklch(0.64 0.17 26);
+  --destructive-foreground: oklch(0.98 0.006 85);
 
-  --border: oklch(0.32 0.02 155);
-  --input: oklch(0.32 0.02 155);
-  --ring: oklch(0.58 0.10 155);
+  --border: oklch(0.285 0.016 148);
+  --input: oklch(0.31 0.016 148);
+  --ring: oklch(0.64 0.10 150);
 
-  --sidebar: oklch(0.20 0.02 155);
-  --sidebar-foreground: oklch(0.92 0.01 85);
-  --sidebar-primary: oklch(0.58 0.10 155);
-  --sidebar-primary-foreground: oklch(0.12 0.02 155);
-  --sidebar-accent: oklch(0.26 0.02 155);
-  --sidebar-accent-foreground: oklch(0.92 0.01 85);
-  --sidebar-border: oklch(0.32 0.02 155);
-  --sidebar-ring: oklch(0.50 0.03 155);
+  --sidebar: oklch(0.185 0.015 148);
+  --sidebar-foreground: oklch(0.92 0.012 85);
+  --sidebar-primary: oklch(0.64 0.10 150);
+  --sidebar-primary-foreground: oklch(0.14 0.016 148);
+  --sidebar-accent: oklch(0.24 0.015 148);
+  --sidebar-accent-foreground: oklch(0.92 0.012 85);
+  --sidebar-border: oklch(0.285 0.016 148);
+  --sidebar-ring: oklch(0.55 0.03 150);
 }
 
 @theme inline {
@@ -129,6 +129,8 @@ html {
 body {
   font-family: var(--font-sans);
   background-color: var(--color-background);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* react-remove-scroll mutates body overflow/position while dialogs are open.
@@ -186,16 +188,12 @@ h1, h2, .font-serif {
   }
 }
 
-/* Tab: shows "active + pressed" look on press (green text, green bg, dimmed).
-   On touch the inactive tab jumps straight to a dimmed-active appearance,
-   then on release the opacity lifts and the tab settles into its normal
-   active state. Matches the desktop :active behavior on iOS. */
+/* Tab: shows "active + pressed" look on press. */
 @utility press-feel-tab {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   &[data-pressed] {
-    color: var(--primary) !important;
-    background-color: color-mix(in oklch, var(--primary) 10%, transparent);
+    color: var(--foreground) !important;
     opacity: 0.7;
   }
   @media (hover: hover) {

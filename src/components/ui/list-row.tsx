@@ -36,7 +36,7 @@ export function ListRow({ icon, onClick, children, actions, className }: ListRow
       <div className="flex-shrink-0 flex items-center">
         {icon}
       </div>
-      <div className="flex items-center flex-1 min-w-0 gap-2 border-b border-[var(--pressed-highlight-hover)] py-3">
+      <div className="flex items-center flex-1 min-w-0 gap-2 border-b border-border/70 py-3">
         <div className="flex-1 min-w-0 text-left">
           {children}
         </div>

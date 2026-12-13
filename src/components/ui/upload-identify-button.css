@@ -2,26 +2,58 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  min-height: 48px;
-  padding: 12px 22px;
-  border: 1px solid var(--primary);
-  border-radius: 8px;
-  background: var(--primary);
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 22px;
+  border: 1px solid color-mix(in oklch, var(--primary) 88%, black);
+  border-radius: 9999px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklch, var(--primary) 90%, white) 0%,
+    var(--primary) 100%
+  );
   color: var(--primary-foreground);
-  font: 500 18px/1.2 var(--font-serif);
+  font: 500 15px/1.2 var(--font-sans);
+  letter-spacing: -0.01em;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 1px 2px rgba(20, 40, 28, 0.14),
+    0 6px 14px -6px rgba(20, 40, 28, 0.24);
   cursor: pointer;
   flex-shrink: 0;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: opacity 180ms ease-out;
+  transition: transform 150ms ease-out, filter 150ms ease-out, box-shadow 150ms ease-out;
 }
-.upload-identify-icon { display: flex; align-items: center; }
+.upload-identify-icon {
+  display: flex;
+  align-items: center;
+  opacity: 0.92;
+}
 @media (hover: hover) {
-  .upload-identify-button:hover { opacity: .88; }
+  .upload-identify-button:hover {
+    filter: brightness(1.06);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 2px 4px rgba(20, 40, 28, 0.16),
+      0 8px 18px -6px rgba(20, 40, 28, 0.28);
+  }
 }
-.upload-identify-button:focus-visible { outline: 3px solid var(--ring); outline-offset: 5px; }
-.upload-identify-button:active, .upload-identify-button[data-pressed] { opacity: .7; }
+.upload-identify-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.upload-identify-button:active,
+.upload-identify-button[data-pressed] {
+  transform: scale(0.985);
+  filter: brightness(0.95);
+}
 @media (prefers-reduced-motion: reduce) {
-  .upload-identify-button { transition: none; }
+  .upload-identify-button {
+    transition: none;
+  }
+  .upload-identify-button:active,
+  .upload-identify-button[data-pressed] {
+    transform: none;
+  }
 }
