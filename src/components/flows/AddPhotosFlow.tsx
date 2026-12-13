@@ -47,6 +47,7 @@ import { useRarityResolver } from '@/lib/rarity-client'
 interface AddPhotosFlowProps {
   data: WingDexDataStore
   initialFiles?: File[]
+  sessionResolved?: boolean
   onClose: () => void
   /** Fired once the flow has persisted at least one outing. */
   onOutingSaved?: () => void
@@ -64,7 +65,7 @@ function wait(ms: number): Promise<void> {
   return new Promise(resolve => window.setTimeout(resolve, ms))
 }
 
-export default function AddPhotosFlow({ data, initialFiles, onClose, onOutingSaved, ensureSessionReady, userId }: AddPhotosFlowProps) {
+export default function AddPhotosFlow({ data, initialFiles, sessionResolved = true, onClose, onOutingSaved, ensureSessionReady, userId }: AddPhotosFlowProps) {
   // Object URLs stay alive until revoked, so track and release them. Without
   // this, every uploaded photo would pin its full blob for the page's lifetime.
   const objectUrls = useRef<string[]>([])
@@ -87,7 +88,7 @@ export default function AddPhotosFlow({ data, initialFiles, onClose, onOutingSav
   const [currentClusterIndex, setCurrentClusterIndex] = useState(0)
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState(0)
   const [progress, setProgress] = useState(0)
-  const [processingMessage, setProcessingMessage] = useState('')
+  const [processingMessage, setProcessingMessage] = useState(() => (initialFiles && initialFiles.length > 0 ? 'Reading photo data...' : ''))
   const [useGeoContext] = useState(() => {
     const stored = localStorage.getItem('wingdex_useGeoContext')
     return stored === null ? true : stored === 'true'
@@ -500,9 +501,12 @@ export default function AddPhotosFlow({ data, initialFiles, onClose, onOutingSav
 
   useEffect(() => {
     if (!initialFiles || initialFiles.length === 0 || initialFilesStartedRef.current) return
+    // Wait until the session has resolved and this account's existing photos
+    // have finished loading so duplicate checks do not run against an empty list.
+    if (!sessionResolved || data.isLoading) return
     initialFilesStartedRef.current = true
     void handleSelectedFilesRef.current(initialFiles)
-  }, [initialFiles])
+  }, [initialFiles, sessionResolved, data.isLoading])
 
   const handleFileDrop = async (e: React.DragEvent<HTMLButtonElement>) => {
     e.preventDefault()

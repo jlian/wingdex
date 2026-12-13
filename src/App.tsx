@@ -870,6 +870,7 @@ function AppContent({
           <AddPhotosFlow
             data={data}
             initialFiles={pendingUploadFiles ?? undefined}
+            sessionResolved={sessionResolved}
             onClose={handleCloseAddPhotos}
             onOutingSaved={handleOutingSaved}
             ensureSessionReady={ensureAnonymousSession}

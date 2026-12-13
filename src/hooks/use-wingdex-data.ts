@@ -324,7 +324,9 @@ async function apiJson<T>(input: RequestInfo | URL, init?: RequestInit): Promise
 }
 
 export function useWingDexData(userId: string, { hasSession = true }: { hasSession?: boolean } = {}) {
+  const currentKey = `${userId}:${hasSession ? '1' : '0'}`
   const [isLoading, setIsLoading] = useState(true)
+  const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [storageMode, setStorageMode] = useState<StorageMode>('api')
   const [payload, setPayload] = useState<WingDexPayload>({
     outings: [],
@@ -395,6 +397,7 @@ export function useWingDexData(userId: string, { hasSession = true }: { hasSessi
     setIsLoading(true)
     void refresh().finally(() => {
       if (!cancelled) {
+        setLoadedKey(currentKey)
         setIsLoading(false)
       }
     })
@@ -403,7 +406,7 @@ export function useWingDexData(userId: string, { hasSession = true }: { hasSessi
       cancelled = true
       refreshGeneration.current += 1
     }
-  }, [refresh])
+  }, [refresh, currentKey])
 
   const applyPayload = (next: WingDexPayload) => {
     publishPayload(payloadRef, next, setPayload)
@@ -862,8 +865,10 @@ export function useWingDexData(userId: string, { hasSession = true }: { hasSessi
     }
   }
 
+  const effectiveIsLoading = isLoading || loadedKey !== currentKey
+
   const store = useMemo(() => ({
-    isLoading,
+    isLoading: effectiveIsLoading,
     photos: payload.photos,
     outings: payload.outings,
     observations: payload.observations,
@@ -883,7 +888,7 @@ export function useWingDexData(userId: string, { hasSession = true }: { hasSessi
     clearAllData,
     refresh,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mutation fns close over refs, not state; intentionally omitted
-  }), [isLoading, payload, refresh])
+  }), [effectiveIsLoading, payload, refresh])
 
   return store
 }
